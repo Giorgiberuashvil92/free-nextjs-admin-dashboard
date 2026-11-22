@@ -53,6 +53,7 @@ export default function UsersPage() {
     if (v) setQ(v.trim());
   }, []);
   const [role, setRole] = useState("");
+  const [userTab, setUserTab] = useState<"regular" | "euroins">("regular");
   const [active, setActive] = useState<string>("");
   const [subscriptionPlan, setSubscriptionPlan] = useState<string>("");
   const [rows, setRows] = useState<UserRow[]>([]);
@@ -98,6 +99,7 @@ export default function UsersPage() {
       }
       if (role) params.set("role", role);
       if (active) params.set("active", active);
+      params.set("euroins", String(userTab === "euroins"));
       params.set("limit", String(limit));
       params.set("offset", String(offset));
       const res = await apiGetJson<{ success: boolean; data: UserRow[]; total: number; limit: number; offset: number }>(`/users?${params.toString()}`);
@@ -235,7 +237,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, role, active, limit, offset]);
+  }, [q, role, active, userTab, limit, offset]);
 
   const handleDelete = async (userId: string, userName: string) => {
     if (!confirm(`ნამდვილად გსურთ ${userName || userId} user-ის წაშლა?`)) {
@@ -566,6 +568,15 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700" role="tablist" aria-label="მომხმარებლების კატეგორია">
+        {([ ["regular", "ჩვეულებრივი იუზერები"], ["euroins", "Euroins იუზერები"] ] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={userTab === key}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${userTab === key ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-white"}`}
+            onClick={() => { setUserTab(key); setOffset(0); }}>
+            {label}
+          </button>
+        ))}
+      </div>
       {/* Platform Statistics */}
       {platformStats && (
         <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 shadow-sm">
