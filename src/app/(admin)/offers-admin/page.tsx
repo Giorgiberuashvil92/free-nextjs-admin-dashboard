@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import OfferPageBuilder, { emptyDetailPage, OfferImageInput, type OfferDetailPage } from "@/components/offers/OfferPageBuilder";
 import { API_BASE, apiDelete, apiGetJson, apiPatch, apiPost } from "@/lib/api";
 
 type StoreLite = {
@@ -28,6 +29,8 @@ type SpecialOffer = {
   isActive: boolean;
   featuredOnHome?: boolean;
   priority?: number;
+  startDate?: string;
+  endDate?: string;
 };
 
 type OfferForm = {
@@ -53,9 +56,13 @@ type OfferForm = {
   image: string;
   isActive: boolean;
   priority: string;
+  detailPage: OfferDetailPage;
+  startDate: string;
+  endDate: string;
 };
 
 type PremiumMeta = {
+  detailPage?: OfferDetailPage;
   subtitle?: string;
   partnerName?: string;
   category?: string;
@@ -99,8 +106,10 @@ function parsePremiumMeta(raw?: string): { meta: PremiumMeta; description: strin
   }
 }
 
-function buildPremiumMetaDescription(form: OfferForm): string {
+function buildPremiumMetaDescription(form: OfferForm, previous?: string): string {
   const meta: PremiumMeta = {
+    ...parsePremiumMeta(previous).meta,
+    detailPage: form.detailPage,
     subtitle: form.subtitle || undefined,
     partnerName: form.partnerName || undefined,
     category: form.category || "other",
@@ -116,7 +125,7 @@ function buildPremiumMetaDescription(form: OfferForm): string {
 }
 
 const EMPTY_FORM: OfferForm = {
-  sourceType: "store",
+  sourceType: "feature",
   sourceLabel: "",
   sourcePath: "/stores",
   storeId: "",
@@ -138,6 +147,9 @@ const EMPTY_FORM: OfferForm = {
   image: "",
   isActive: true,
   priority: "0",
+  detailPage: emptyDetailPage(),
+  startDate: "",
+  endDate: "",
 };
 
 export default function OffersAdminPage() {
@@ -279,29 +291,37 @@ export default function OffersAdminPage() {
       image: offer.image || "",
       isActive: offer.isActive,
       priority: String(offer.priority ?? 0),
+      detailPage: meta.detailPage || { ...emptyDetailPage(), enabled: false },
+      startDate: offer.startDate ? new Date(offer.startDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Tbilisi' }) : "",
+      endDate: offer.endDate ? new Date(offer.endDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Tbilisi' }) : "",
     });
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((form.sourceType === "store" && !form.storeId) || (form.sourceType === "feature" && !form.sourceLabel.trim()) || !form.oldPrice || !form.newPrice || !form.discount) {
-      setError("წყარო, oldPrice, newPrice და discount სავალდებულოა");
-      return;
+    if (form.startDate && form.endDate && form.startDate > form.endDate) { setError("დასრულება დაწყებამდე ვერ იქნება."); return; }
+    if (form.detailPage.enabled) {
+      const page = form.detailPage;
+      const validTarget = /^(\/(?!\/)[^\s]*|https:\/\/[^\s]+)$/;
+      if (page.ctaTarget && !validTarget.test(page.ctaTarget)) { setError("ღილაკის მისამართი უნდა იყოს აპის გვერდი ან HTTPS ბმული."); return; }
+      if (page.sections.some(section => section.type === 'image' && section.body.trim() && !/^https:\/\/[^\s]+$/.test(section.body))) { setError("ფოტოს ბლოკს სჭირდება HTTPS სურათის მისამართი."); return; }
     }
     setSaving(true);
     setError("");
     try {
       const payload = {
-        storeId: form.sourceType === "store" ? form.storeId : undefined,
+        storeId: form.sourceType === "store" ? form.storeId : "",
         sourceType: form.sourceType,
-        sourceLabel: form.sourceType === "feature" ? form.sourceLabel.trim() : undefined,
-        sourcePath: form.sourceType === "store" ? form.sourcePath : undefined,
-        title: form.title || undefined,
-        description: buildPremiumMetaDescription(form),
+        sourceLabel: form.sourceType === "feature" ? form.sourceLabel.trim() : "",
+        sourcePath: form.sourceType === "store" ? form.sourcePath : "",
+        title: form.title,
+        description: buildPremiumMetaDescription(form, editingOffer?.description),
         oldPrice: form.oldPrice,
         newPrice: form.newPrice,
         discount: form.discount,
-        image: form.image || undefined,
+        image: form.image,
+        startDate: form.startDate ? `${form.startDate}T00:00:00+04:00` : null,
+        endDate: form.endDate ? `${form.endDate}T23:59:59.999+04:00` : null,
         isActive: form.isActive,
         featuredOnHome: form.featuredOnHome,
         priority: Number.parseInt(form.priority, 10) || 0,
@@ -395,9 +415,9 @@ export default function OffersAdminPage() {
         </div>
       </section>
 
-      <form onSubmit={onSubmit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      <form noValidate onSubmit={onSubmit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-medium">{editingOffer ? "ოფერის რედაქტირება" : "ახალი ოფერი"}</h2>
+          <h2 className="font-medium">{editingOffer ? "შეთავაზების რედაქტირება" : "ახალი შეთავაზება"}</h2>
           {editingOffer ? (
             <button type="button" onClick={resetForm} className="px-3 py-1.5 rounded border">
               გაუქმება
@@ -427,7 +447,6 @@ export default function OffersAdminPage() {
                 }));
               }}
               className="border rounded-md px-3 py-2"
-              required
             >
               <option value="">აირჩიე მაღაზია</option>
               {stores.map((s, idx) => (
@@ -442,7 +461,6 @@ export default function OffersAdminPage() {
               onChange={(e) => setForm((p) => ({ ...p, sourceLabel: e.target.value }))}
               className="border rounded-md px-3 py-2"
               placeholder="ფუნქცია/კატეგორია (მაგ. დაშლილები, AI ასისტენტი)"
-              required
             />
           )}
           <input
@@ -477,7 +495,8 @@ export default function OffersAdminPage() {
             value={form.route}
             onChange={(e) => setForm((p) => ({ ...p, route: e.target.value }))}
             className="border rounded-md px-3 py-2"
-            placeholder="Route (მაგ. /exclusive-fuel-offer)"
+            placeholder="აპის გვერდი — თუ დეტალების აწყობა გამორთულია"
+            disabled={form.detailPage.enabled}
           />
           <input
             value={form.icon}
@@ -495,29 +514,21 @@ export default function OffersAdminPage() {
             value={form.oldPrice}
             onChange={(e) => setForm((p) => ({ ...p, oldPrice: e.target.value }))}
             className="border rounded-md px-3 py-2"
-            placeholder="ძველი ფასი"
-            required
+            placeholder="ძველი ფასი (არასავალდებულო)"
           />
           <input
             value={form.newPrice}
             onChange={(e) => setForm((p) => ({ ...p, newPrice: e.target.value }))}
             className="border rounded-md px-3 py-2"
-            placeholder="ახალი ფასი"
-            required
+            placeholder="ახალი ფასი (არასავალდებულო)"
           />
           <input
             value={form.discount}
             onChange={(e) => setForm((p) => ({ ...p, discount: e.target.value }))}
             className="border rounded-md px-3 py-2"
-            placeholder="ფასდაკლება %"
-            required
+            placeholder="ფასდაკლება % (არასავალდებულო)"
           />
-          <input
-            value={form.image}
-            onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
-            className="border rounded-md px-3 py-2"
-            placeholder="სურათის URL"
-          />
+          <OfferImageInput value={form.image} onChange={image => setForm(p => ({ ...p, image }))} />
           <input
             value={form.priority}
             onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value }))}
@@ -546,6 +557,11 @@ export default function OffersAdminPage() {
           placeholder="აღწერა (ბარათის ტექსტი)"
         />
 
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-sm">დაწყების თარიღი (თბილისი)<input type="date" className="mt-1 w-full rounded-lg border px-3 py-2" value={form.startDate} onChange={e => setForm(p => ({ ...p, startDate: e.target.value }))} /></label>
+          <label className="text-sm">დასრულების თარიღი (თბილისი)<input type="date" className="mt-1 w-full rounded-lg border px-3 py-2" value={form.endDate} onChange={e => setForm(p => ({ ...p, endDate: e.target.value }))} /></label>
+        </div>
+        <OfferPageBuilder saveError={error} saving={saving} onIntroChange={patch => setForm(p => ({ ...p, ...patch }))} value={form.detailPage} onChange={detailPage => setForm(p => ({ ...p, detailPage }))} title={form.title} subtitle={form.subtitle} description={form.description} image={form.image} />
         <textarea
           value={form.logoSvg}
           onChange={(e) => setForm((p) => ({ ...p, logoSvg: e.target.value }))}
