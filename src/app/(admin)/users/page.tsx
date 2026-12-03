@@ -82,6 +82,7 @@ export default function UsersPage() {
   } | null>(null);
   const [loadingPlatformStats, setLoadingPlatformStats] = useState(false);
   const [deletingSubscriptionUserId, setDeletingSubscriptionUserId] = useState<string | null>(null);
+  const [giftingObdUserId, setGiftingObdUserId] = useState<string | null>(null);
   const [grantingPremiumUserId, setGrantingPremiumUserId] = useState<string | null>(null);
 
   const getApiBase = () =>
@@ -354,6 +355,32 @@ export default function UsersPage() {
       alert(`❌ შეცდომა: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setGrantingPremiumUserId(null);
+    }
+  };
+
+  const handleGiftObd = async (user: UserRow) => {
+    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+    if (!confirm(`ვაჩუქოთ ${name || user.id} (${user.id}) OBD Premium 1 თვით? თანხა არ ჩამოიჭრება.`)) return;
+
+    setGiftingObdUserId(user.id);
+    try {
+      const response = await fetch('/api/admin/subscriptions/obd-gift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.message || 'OBD Premium-ის ჩუქება ვერ მოხერხდა');
+      }
+      const endDate = new Intl.DateTimeFormat('ka-GE', { dateStyle: 'long', timeZone: 'Asia/Tbilisi' })
+        .format(new Date(result.data.endDate));
+      alert(`OBD Premium აქტიურია ${endDate}-მდე.`);
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'OBD Premium-ის ჩუქება ვერ მოხერხდა');
+    } finally {
+      setGiftingObdUserId(null);
     }
   };
 
@@ -1001,6 +1028,14 @@ export default function UsersPage() {
                         </div>
                       );
                     })()}
+                    <button
+                      type="button"
+                      onClick={() => void handleGiftObd(u)}
+                      disabled={giftingObdUserId !== null}
+                      className="mt-2 rounded border border-blue-300 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/20"
+                    >
+                      {giftingObdUserId === u.id ? 'ენიჭება…' : 'OBD Premium-ის ჩუქება'}
+                    </button>
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-3">
