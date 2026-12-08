@@ -24,6 +24,7 @@ type NotificationType =
   | 'new_offer'
   | 'parts_request'
   | 'fuel_discount'
+  | 'auto1_offer'
   | 'ai_recommendation'
   | 'offer_status'
   | 'radar'
@@ -82,6 +83,7 @@ const MOBILE_DESTINATIONS = [
   { key: 'bookings', label: 'ჯავშნები', route: '/bookings' },
   { key: 'parts', label: 'ნაწილების მოთხოვნები', route: '/parts-requests' },
   { key: 'exclusive-fuel', label: 'საწვავის სპეციალური შეთავაზება', route: '/exclusive-fuel-offer' },
+  { key: 'auto1-offer', label: 'Auto1 შეთავაზება', route: '/auto1-ge-offer' },
 ] as const;
 const NOTIFICATION_TYPES: NotificationTypeConfig[] = [
   { type: 'general', label: 'General', screen: 'Notifications', icon: '📢', description: 'ზოგადი შეტყობინება' },
@@ -114,6 +116,13 @@ const NOTIFICATION_TYPES: NotificationTypeConfig[] = [
     screen: 'ExclusiveFuelOffer',
     icon: '⛽',
     description: 'გადავა Marte −17 თეთრით ფასდაკლება / exclusive-fuel-offer გვერდზე',
+  },
+  {
+    type: 'auto1_offer',
+    label: 'Auto1 შეთავაზება',
+    screen: 'Auto1GeOffer',
+    icon: '🚗',
+    description: 'გადავა Auto1.Ge შეთავაზების /auto1-ge-offer გვერდზე',
   },
   { type: 'ai_recommendation', label: 'AI Recommendation', screen: 'AIRecommendations', icon: '🤖', description: 'გადავა All Requests სქრინზე' },
   { type: 'offer_status', label: 'Offer Status', screen: 'OfferDetails', icon: '📊', description: 'გადავა Offers სქრინზე' },

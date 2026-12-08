@@ -7,7 +7,7 @@ export function getMarteBackendBaseUrl(): string {
   const u =
     process.env.NEXT_PUBLIC_BACKEND_URL ||
     process.env.LOCAL_BACKEND_URL ||
-    "https://marte-backend-production.up.railway.app";
+    "https://marte-backend-production-90ea2225.up.railway.app";
   return u.replace(/\/$/, "");
 }
 

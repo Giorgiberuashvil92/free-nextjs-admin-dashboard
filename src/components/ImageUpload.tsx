@@ -20,7 +20,7 @@ function resolveUploadBackendUrl(): string {
   return (
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
-    "https://marte-backend-production.up.railway.app"
+    "https://marte-backend-production-90ea2225.up.railway.app"
   );
 }
 

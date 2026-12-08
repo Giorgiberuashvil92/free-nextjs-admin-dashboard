@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://marte-backend-production.up.railway.app";
+const BACKEND_URL = "https://marte-backend-production-90ea2225.up.railway.app";
 
 function shouldUseAdminProxy(): boolean {
   if (typeof window === 'undefined') return false;

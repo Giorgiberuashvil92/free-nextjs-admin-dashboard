@@ -88,7 +88,7 @@ export default function UsersPage() {
   const getApiBase = () =>
     typeof window !== 'undefined' && window.location.hostname === 'localhost'
       ? '/api/proxy'
-      : (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://marte-backend-production.up.railway.app');
+      : (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://marte-backend-production-90ea2225.up.railway.app');
 
   const load = useCallback(async () => {
     setLoading(true); setErr("");
@@ -124,7 +124,7 @@ export default function UsersPage() {
       // Load subscriptions for all users
       const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
         ? '/api/proxy' 
-        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
       
       // Also load all subscriptions to match by userId
       let allSubscriptions: any[] = [];
@@ -422,7 +422,7 @@ export default function UsersPage() {
       try {
         const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
           ? '/api/proxy' 
-          : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+          : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
         
         const res = await fetch(`${API_BASE}/notifications/platform-stats?t=${Date.now()}`, {
           cache: "no-store",
@@ -452,7 +452,7 @@ export default function UsersPage() {
     try {
       const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
         ? '/api/proxy' 
-        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
       
       const params = new URLSearchParams();
       params.append('userId', userId);
@@ -483,7 +483,7 @@ export default function UsersPage() {
     try {
       const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
         ? '/api/proxy' 
-        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+        : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
 
       // Load payments
       try {
@@ -644,7 +644,7 @@ export default function UsersPage() {
               try {
                 const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
                   ? '/api/proxy' 
-                  : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+                  : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
                 
                 // Fetch all device tokens
                 const res = await fetch(`${API_BASE}/notifications/devices?t=${Date.now()}`, {
@@ -708,7 +708,7 @@ export default function UsersPage() {
                 try {
                   const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
                     ? '/api/proxy' 
-                    : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production.up.railway.app");
+                    : (process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app");
                   
                   const res = await fetch(`${API_BASE}/notifications/broadcast`, {
                     method: 'POST',

@@ -6,5 +6,5 @@ export function getPanelBackendBaseUrl(): string {
   if (u) {
     return u.replace(/\/+$/, "");
   }
-  return "https://marte-backend-production.up.railway.app";
+  return "https://marte-backend-production-90ea2225.up.railway.app";
 }

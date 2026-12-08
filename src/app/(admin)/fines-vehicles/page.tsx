@@ -5,7 +5,7 @@ import { apiGet } from '@/lib/api';
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  'https://marte-backend-production.up.railway.app';
+  'https://marte-backend-production-90ea2225.up.railway.app';
 
 function getClientApiBase(): string {
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {

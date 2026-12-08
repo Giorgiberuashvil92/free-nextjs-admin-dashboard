@@ -19,7 +19,7 @@ const getBackendUrl = (request: NextRequest): string => {
   }
   
   // Production: use production backend
-  return 'https://marte-backend-production.up.railway.app';
+  return 'https://marte-backend-production-90ea2225.up.railway.app';
 };
 
 export async function GET(
