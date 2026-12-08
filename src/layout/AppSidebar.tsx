@@ -88,6 +88,7 @@ const navItems: NavItem[] = [
       { name: "მიტანის მოთხოვნები", path: "/delivery-leads" },
       { name: "ნაწილების მოთხოვნები", path: "/part-leads" },
       { name: "დაზღვევის მოთხოვნები", path: "/insurance-leads" },
+      { name: "Auto1 მოთხოვნები", path: "/auto1-leads" },
       { name: "OBD შეკვეთები", path: "/obd-orders" },
       { name: "ექსკლუზიური შეთავაზება", path: "/exclusive-offer-requests" },
       { name: "ქეშბექის ინვოისები", path: "/cashback" },
