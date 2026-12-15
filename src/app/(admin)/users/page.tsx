@@ -43,6 +43,21 @@ type UserRow = {
   ownedDismantlers?: string[];
 };
 
+type EuroinsRecheckResult = {
+  startedAt: string;
+  finishedAt: string;
+  configured: boolean;
+  tokenError?: string;
+  reconcile?: { total: number; toDeactivate: number; processed: number; skipped: number };
+  reconcileError?: string;
+  checked: number;
+  eligible: number;
+  granted: number;
+  revoked: number;
+  errors: number;
+  errorSamples: string[];
+};
+
 export default function UsersPage() {
   const [q, setQ] = useState("");
 
@@ -84,6 +99,9 @@ export default function UsersPage() {
   const [deletingSubscriptionUserId, setDeletingSubscriptionUserId] = useState<string | null>(null);
   const [giftingObdUserId, setGiftingObdUserId] = useState<string | null>(null);
   const [grantingPremiumUserId, setGrantingPremiumUserId] = useState<string | null>(null);
+  const [euroinsRechecking, setEuroinsRechecking] = useState(false);
+  const [euroinsRecheck, setEuroinsRecheck] = useState<EuroinsRecheckResult | null>(null);
+  const [euroinsRecheckErr, setEuroinsRecheckErr] = useState("");
 
   const getApiBase = () =>
     typeof window !== 'undefined' && window.location.hostname === 'localhost'
@@ -593,6 +611,25 @@ export default function UsersPage() {
     }
   });
 
+  const recheckEuroins = async () => {
+    setEuroinsRechecking(true);
+    setEuroinsRecheckErr("");
+    try {
+      const response = await fetch("/api/admin/euroins/recheck", { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.success !== true) {
+        throw new Error(body.message || `გადამოწმება ვერ მოხერხდა (${response.status})`);
+      }
+      setEuroinsRecheck(body.data as EuroinsRecheckResult);
+      await load();
+    } catch (e) {
+      setEuroinsRecheck(null);
+      setEuroinsRecheckErr(e instanceof Error ? e.message : "გადამოწმება ვერ მოხერხდა");
+    } finally {
+      setEuroinsRechecking(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700" role="tablist" aria-label="მომხმარებლების კატეგორია">
@@ -604,6 +641,73 @@ export default function UsersPage() {
           </button>
         ))}
       </div>
+      {userTab === "euroins" && (
+        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Euroins გადამოწმება</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                უშვებს იგივე შემოწმებას, რასაც 6 საათში ერთხელ ავტომატური, და თავიდან ამოწმებს ყველა იუზერს პირადი ნომრით: ვისაც პოლისი აქვს, Premium ეძლევა, ვისაც აღარ აქვს, Euroins-ის Premium ეხსნება.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={recheckEuroins}
+              disabled={euroinsRechecking}
+              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-wait"
+            >
+              {euroinsRechecking ? "მოწმდება..." : "🔄 ახლავე გადამოწმება"}
+            </button>
+          </div>
+          {euroinsRecheckErr && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+              {euroinsRecheckErr}
+            </div>
+          )}
+          {euroinsRecheck && (
+            <div className="space-y-2 text-sm">
+              {!euroinsRecheck.configured && (
+                <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300">
+                  Euroins ინტეგრაცია ბექენდზე არ არის ჩართული (EUROINS_CLIENT_ID / EUROINS_CLIENT_SECRET).
+                </div>
+              )}
+              {euroinsRecheck.tokenError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+                  Euroins-მა დაკავშირება უარყო: {euroinsRecheck.tokenError}. იუზერები არ შემოწმებულა.
+                  {euroinsRecheck.tokenError.includes("403") && " სავარაუდოდ ბექენდის IP Euroins-ის whitelist-ში არ არის."}
+                </div>
+              )}
+              {euroinsRecheck.reconcileError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+                  6-საათიანი შემოწმების ნაწილი ჩავარდა: {euroinsRecheck.reconcileError}
+                </div>
+              )}
+              {euroinsRecheck.configured && !euroinsRecheck.tokenError && (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                  {([
+                    ["შემოწმდა", euroinsRecheck.checked],
+                    ["პოლისით", euroinsRecheck.eligible],
+                    ["ახლა მიეცა Premium", euroinsRecheck.granted],
+                    ["მოეხსნა Premium", euroinsRecheck.revoked + (euroinsRecheck.reconcile?.processed ?? 0)],
+                    ["შეცდომა", euroinsRecheck.errors],
+                  ] as const).map(([label, value]) => (
+                    <div key={label} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
+                      <div className={`text-xl font-bold ${label === "შეცდომა" && value > 0 ? "text-red-600" : "text-gray-900 dark:text-white"}`}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {euroinsRecheck.errorSamples.length > 0 && (
+                <div className="text-red-600 dark:text-red-400">შეცდომები: {euroinsRecheck.errorSamples.join("; ")}</div>
+              )}
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                ბოლო გაშვება: {new Date(euroinsRecheck.finishedAt).toLocaleString("ka-GE", { timeZone: "Asia/Tbilisi" })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {/* Platform Statistics */}
       {platformStats && (
         <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 shadow-sm">
