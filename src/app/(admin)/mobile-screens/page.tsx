@@ -59,7 +59,7 @@ export default function MobileScreensPage() {
     }
 
     const resolvedRoute = selectedRoute.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (_match, key: string) => parsedParams[key] || '');
-    if (resolvedRoute.includes('{') || resolvedRoute.endsWith('/')) return alert('ამ screen-ს სჭირდება შესაბამისი ID params-ში');
+    if (resolvedRoute.includes('{') || (resolvedRoute !== '/' && resolvedRoute.endsWith('/'))) return alert('ამ screen-ს სჭირდება შესაბამისი ID params-ში');
 
     const ids = userIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
     if (audience === 'users' && ids.length === 0) return alert('მიუთითე მინიმუმ ერთი userId');
