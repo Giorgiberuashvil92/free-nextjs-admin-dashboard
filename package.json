@@ -8,9 +8,9 @@
     "start": "next start -p 4000",
     "lint": "eslint ."
   },
-"dependencies": {
+  "dependencies": {
+    "@fontsource-variable/google-sans": "^5.3.5",
     "@fullcalendar/core": "^6.1.19",
-     
     "@fullcalendar/daygrid": "^6.1.19",
     "@fullcalendar/interaction": "^6.1.19",
     "@fullcalendar/list": "^6.1.19",

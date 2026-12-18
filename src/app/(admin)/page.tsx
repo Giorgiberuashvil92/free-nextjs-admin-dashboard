@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, PageHeader, panel } from '@/components/panel/ui';
-import Bars from '@/components/home-dashboard/Bars';
+import '@fontsource-variable/google-sans';
+import { DayChart, RankBars } from '@/components/home-dashboard/Charts';
+import s from '@/components/home-dashboard/home.module.css';
 import { loadMoney, loadUsers, tasks, type Money, type Users } from '@/components/home-dashboard/load';
 
 /** Spelled out: not every browser ships Georgian date names. */
@@ -20,22 +21,22 @@ type TaskResult = { count: number; more?: boolean } | 'error';
 const gel = (v: number) => `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} ₾`;
 const num = (v: number) => v.toLocaleString('en-US');
 
-function Figure({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({ name, value, note, href }: { name: string; value: React.ReactNode; note: string; href: string }) {
   return (
-    <div>
-      <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums text-gray-800 dark:text-white/90">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-gray-400">{hint}</p>}
-    </div>
+    <Link href={href} className={`${s.card} ${s.tile}`}>
+      <span>{name}</span>
+      <b>{value}</b>
+      <small>{note}</small>
+    </Link>
   );
 }
 
-function Section({ title, href, link, children }: { title: string; href?: string; link?: string; children: React.ReactNode }) {
+function Card({ title, href, link, children }: { title: string; href?: string; link?: string; children: React.ReactNode }) {
   return (
-    <section className={`${panel} p-5`}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">{title}</h2>
-        {href && <Link href={href} className="text-sm font-medium text-brand-500 hover:underline">{link}</Link>}
+    <section className={`${s.card} ${s.pad}`}>
+      <div className={s.title}>
+        <h2>{title}</h2>
+        {href && <Link href={href}>{link}</Link>}
       </div>
       {children}
     </section>
@@ -81,79 +82,81 @@ export default function Dashboard() {
     const r = results[t.label];
     return r && r !== 'error' && r.count > 0 ? [{ ...t, ...r }] : [];
   });
-  const loading = <p className="text-sm text-gray-500">იტვირთება…</p>;
+  const total = waiting.reduce((sum, t) => sum + t.count, 0);
+  const u = users && users !== 'error' ? users : undefined;
+  const m = money && money !== 'error' ? money : undefined;
+  const pending = (value: unknown) => <p className={s.muted}>{value === 'error' ? 'ვერ ჩაიტვირთა' : 'იტვირთება…'}</p>;
+  const dash = (value: unknown) => (value === 'error' ? '—' : '…');
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="მთავარი" description={today}>
-        <Button onClick={load}>განახლება</Button>
-      </PageHeader>
+    <div className={s.home}>
+      <header className={s.head}>
+        <div>
+          <h1>მთავარი</h1>
+          <p>{today}</p>
+        </div>
+        <button type="button" className={s.button} onClick={load}>განახლება</button>
+      </header>
 
-      {sms !== undefined && sms !== 'error' && sms < 10 && (
-        <Alert>SMS ბალანსი თითქმის ამოწურულია: {gel(sms)}. შეავსე, თორემ მომხმარებლები კოდს ვერ მიიღებენ.</Alert>
-      )}
-
-      <Section title="რა გელოდება">
-        {waiting.length > 0 && (
-          <ul className="grid gap-x-8 md:grid-cols-2">
-            {waiting.map((t) => (
-              <li key={t.label} className="border-b border-gray-100 dark:border-gray-800/60">
-                <Link href={t.href} className="group flex items-center gap-4 py-3">
-                  <span className="w-14 text-right text-2xl font-semibold tabular-nums text-warning-600">{t.count}{t.more ? '+' : ''}</span>
-                  <span className="text-gray-700 group-hover:text-brand-500 dark:text-gray-200">{t.label}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <div className={s.body}>
+        {typeof sms === 'number' && sms < 10 && (
+          <p role="alert" className={s.error}>SMS ბალანსი თითქმის ამოწურულია: {gel(sms)}. შეავსე, თორემ მომხმარებლები კოდს ვერ მიიღებენ.</p>
         )}
-        {checking ? (
-          <p className="mt-3 text-sm text-gray-500">ვამოწმებ…</p>
-        ) : waiting.length === 0 && failed.length === 0 ? (
-          <p className="text-sm text-success-700 dark:text-success-400">ყველაფერი დამუშავებულია.</p>
-        ) : null}
-        {failed.length > 0 && (
-          <p className="mt-3 text-sm text-error-600">ვერ შემოწმდა: {failed.map((t) => t.label).join(', ')}</p>
-        )}
-      </Section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Section title="მომხმარებლები" href="/login-history" link="დეტალურად">
-          {users === undefined ? loading : users === 'error' ? <Alert>მომხმარებლების მონაცემები ვერ ჩაიტვირთა</Alert> : (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-                <Figure label="სულ" value={num(users.totals.users)} hint="დასრულებული რეგისტრაცია" />
-                <Figure label="ახალი 7 დღეში" value={num(users.totals.new7)} hint={`დღეს ${num(users.totals.newToday)}`} />
-                <Figure label="შემოვიდა 7 დღეში" value={num(users.totals.active7)} hint={`დღეს ${num(users.totals.activeToday)}`} />
-                <Figure label="დაკარგული" value={num(users.totals.lost)} hint="30 დღეა არ შემოსულა" />
-              </div>
-              <div>
-                <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">რამდენი ადამიანი შემოდიოდა დღეში</p>
-                <Bars data={users.daily.map((d) => ({ day: d.day, value: d.fresh + d.returning }))} format={(v) => `${num(v)} ადამიანი`} />
-              </div>
-            </div>
-          )}
-        </Section>
+        <div className={s.tiles}>
+          <Tile name="გელოდება" value={checking ? '…' : total} note="დაუმუშავებელი საქმე" href="/leads" />
+          <Tile name="მომხმარებელი" value={u ? num(u.totals.users) : dash(users)} note={u ? `+${num(u.totals.new7)} ბოლო 7 დღეში` : 'სულ'} href="/login-history" />
+          <Tile name="შემოვიდა დღეს" value={u ? num(u.totals.activeToday) : dash(users)} note={u ? `${num(u.totals.active7)} ბოლო 7 დღეში` : 'აპში'} href="/login-history" />
+          <Tile name="შემოსავალი 30 დღეში" value={m ? gel(m.month) : dash(money)} note={m?.partial ? 'არასრული მონაცემები' : 'წარმატებული გადახდები'} href="/payments" />
+          <Tile name="შემოსავალი დღეს" value={m ? gel(m.today) : dash(money)} note={m ? `${gel(m.week)} ბოლო 7 დღეში` : 'გადახდები'} href="/payments" />
+          <Tile name="SMS ბალანსი" value={typeof sms === 'number' ? gel(sms) : dash(sms)} note="კოდების გასაგზავნად" href="/sms-marketing" />
+        </div>
 
-        <Section title="შემოსავალი" href="/payments" link="გადახდები">
-          {money === undefined ? loading : money === 'error' ? <Alert>გადახდები ვერ ჩაიტვირთა</Alert> : (
-            <div className="space-y-6">
-              <div className="grid grid-cols-3 gap-5">
-                <Figure label="დღეს" value={gel(money.today)} />
-                <Figure label="7 დღეში" value={gel(money.week)} />
-                <Figure label="30 დღეში" value={gel(money.month)} hint={money.partial ? 'არასრულია' : 'წარმატებული გადახდები'} />
-              </div>
-              <div>
-                <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">რამდენი შემოვიდა დღეში</p>
-                <Bars data={money.daily} format={gel} />
-              </div>
-            </div>
-          )}
-        </Section>
+        <div className={s.two}>
+          <Card title="რა გელოდება">
+            {waiting.length > 0 && <RankBars waiting rows={waiting.map((t) => ({ label: t.label, value: t.count, shown: `${t.count}${t.more ? '+' : ''}`, href: t.href }))} />}
+            {checking ? <p className={s.muted}>ვამოწმებ…</p> : waiting.length === 0 && failed.length === 0 ? <p className={s.muted}>ყველაფერი დამუშავებულია.</p> : null}
+            {failed.length > 0 && <p className={s.error}>ვერ შემოწმდა: {failed.map((t) => t.label).join(', ')}</p>}
+          </Card>
+          <Card title="რაში იხდიან, 30 დღე" href="/payments" link="გადახდები">
+            {!m ? pending(money) : m.sources.length ? <RankBars rows={m.sources} format={gel} /> : <p className={s.muted}>ამ პერიოდში გადახდა არ ყოფილა</p>}
+          </Card>
+        </div>
+
+        <div className={s.two}>
+          <Card title="შემოსავალი დღეების მიხედვით">
+            {!m ? pending(money) : <DayChart data={m.daily} format={gel} unit="თანხა" />}
+          </Card>
+          <Card title="აპში შემოსული ადამიანები" href="/login-history" link="დეტალურად">
+            {!u ? pending(users) : <DayChart data={u.daily.map((d) => ({ day: d.day, value: d.fresh + d.returning }))} format={num} unit="ადამიანი" />}
+          </Card>
+        </div>
+
+        <div className={s.two}>
+          <Card title="ახალი რეგისტრაციები">
+            {!u ? pending(users) : <DayChart data={u.daily.map((d) => ({ day: d.day, value: d.fresh }))} format={num} unit="ადამიანი" />}
+          </Card>
+          <div className={s.pile}>
+            <Card title="მომხმარებლების მდგომარეობა">
+              {!u ? pending(users) : (
+                <RankBars
+                  format={num}
+                  rows={[
+                    { label: 'აქტიური (7 დღე)', value: u.totals.users - u.totals.sleeping - u.totals.lost },
+                    { label: 'იშვიათად (30 დღემდე)', value: u.totals.sleeping },
+                    { label: 'დაკარგული', value: u.totals.lost },
+                  ]}
+                />
+              )}
+            </Card>
+            <Card title="აპის ვერსიები">
+              {!u ? pending(users) : u.versions.length ? (
+                <RankBars format={num} rows={u.versions.slice(0, 5).map((v) => ({ label: v.version, value: v.users }))} />
+              ) : <p className={s.muted}>ვერსიები ჯერ არ ჩანს</p>}
+            </Card>
+          </div>
+        </div>
       </div>
-
-      <p className="text-sm text-gray-500">
-        SMS ბალანსი: <span className="font-medium tabular-nums text-gray-800 dark:text-white/90">{sms === undefined ? '…' : sms === 'error' ? 'ვერ ჩაიტვირთა' : gel(sms)}</span>
-      </p>
     </div>
   );
 }

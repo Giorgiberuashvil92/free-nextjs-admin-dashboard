@@ -66,7 +66,8 @@ export const tasks: Task[] = [
 ];
 
 export type Users = {
-  totals: { users: number; unfinished: number; activeToday: number; active7: number; newToday: number; new7: number; lost: number };
+  totals: { users: number; unfinished: number; activeToday: number; active7: number; newToday: number; new7: number; sleeping: number; lost: number };
+  versions: { version: string; users: number }[];
   daily: { day: string; fresh: number; returning: number }[];
 };
 
@@ -75,16 +76,44 @@ export const loadUsers = async (): Promise<Users> => (await own('/api/admin/user
 const dayKey = (time: number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'Asia/Tbilisi' });
 const PAYMENT_LIMIT = 2000;
 
-export type Money = { today: number; week: number; month: number; daily: { day: string; value: number }[]; partial: boolean };
+export type Money = {
+  today: number;
+  week: number;
+  month: number;
+  daily: { day: string; value: number }[];
+  /** What people paid for in the last 30 days, biggest first. */
+  sources: { label: string; value: number }[];
+  partial: boolean;
+};
+
+const CONTEXTS: [RegExp, string][] = [
+  [/car_fines/, 'ჯარიმების გამოწერა'],
+  [/carfax/, 'CarFAX'],
+  [/obd/, 'OBD სკანერი'],
+  [/damage/, 'დაზიანების შეფასება'],
+  [/subscription|recurring|premium/, 'პრემიუმ საბსქრიფშენი'],
+  [/upgrade|renewal/, 'პარტნიორის განთავსება'],
+  [/test/, 'სატესტო'],
+];
+const contextLabel = (context: string) => CONTEXTS.find(([re]) => re.test(context))?.[1] || context || 'სხვა';
 
 export async function loadMoney(): Promise<Money> {
   const rows = list(await apiGetJson<Any>(`/api/payments?limit=${PAYMENT_LIMIT}`));
   const byDay = new Map<string, number>();
+  const bySource = new Map<string, number>();
+  const monthStart = dayKey(Date.now() - 29 * 86_400_000);
   for (const p of rows) {
     if (p.status !== 'completed' && p.status !== 'success') continue;
     if (p.currency && p.currency !== 'GEL') continue;
     const time = new Date(p.paymentDate || p.createdAt).getTime();
-    if (!Number.isNaN(time)) byDay.set(dayKey(time), (byDay.get(dayKey(time)) || 0) + (Number(p.amount) || 0));
+    if (Number.isNaN(time)) continue;
+    const day = dayKey(time);
+    const amount = Number(p.amount) || 0;
+    byDay.set(day, (byDay.get(day) || 0) + amount);
+    if (day >= monthStart) {
+      const label = contextLabel(String(p.context || ''));
+      bySource.set(label, (bySource.get(label) || 0) + amount);
+    }
   }
   const now = Date.now();
   const daily = Array.from({ length: 30 }, (_, i) => {
@@ -94,5 +123,6 @@ export async function loadMoney(): Promise<Money> {
   const sum = (days: number) => daily.slice(-days).reduce((s, d) => s + d.value, 0);
   const oldest = rows.length ? new Date(rows[rows.length - 1].paymentDate).getTime() : now;
   // Payments come newest first; if the page is full and doesn't reach back 30 days, the month is incomplete.
-  return { today: sum(1), week: sum(7), month: sum(30), daily, partial: rows.length === PAYMENT_LIMIT && oldest > now - 30 * 86_400_000 };
+  const top = [...bySource].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+  return { today: sum(1), week: sum(7), month: sum(30), daily, sources: top, partial: rows.length === PAYMENT_LIMIT && oldest > now - 30 * 86_400_000 };
 }
