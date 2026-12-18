@@ -14,6 +14,9 @@ export type Subscription = {
   startDate: string;
   nextBillingDate?: string;
   orderId?: string;
+  paymentMethod?: string;
+  /** Who granted it: euroins, admin-obd-gift, bog … Old grants have none. */
+  source?: string;
   totalPaid: number;
   billingCycles: number;
   createdAt: string;
@@ -39,9 +42,12 @@ export type Payment = {
 
 export type Person = { name: string; phone: string };
 export type Group = 'problem' | 'active' | 'ended';
+export type Kind = 'paid' | 'euroins' | 'gift';
 export type Row = Subscription & {
   person?: Person;
   group: Group;
+  /** Paid by the person, given through EUROINS, or given by us. */
+  kind: Kind;
   /** Rejected charges with no successful one after them, newest first. */
   rejected: Payment[];
 };
@@ -68,6 +74,14 @@ export const monthly = (s: Subscription) => {
   return price;
 };
 
+export function kindOf(s: Subscription): Kind {
+  const manualFree = s.paymentMethod === 'manual' && !Number(s.planPrice);
+  // Same rule as the backend: EUROINS grants made before `source` existed are free manual ones.
+  if (s.source === 'euroins' || (!s.source && manualFree)) return 'euroins';
+  if (s.source === 'admin-obd-gift' || manualFree || !Number(s.planPrice)) return 'gift';
+  return 'paid';
+}
+
 export function buildRows(subs: Subscription[], payments: Payment[]): Row[] {
   return subs.map((s) => {
     const own = payments.filter((p) => p.userId === s.userId && p.isRecurring === true && belongsTo(p, s));
@@ -76,8 +90,10 @@ export function buildRows(subs: Subscription[], payments: Payment[]): Row[] {
       .filter((p) => p.status === 'rejected' && new Date(p.paymentDate).getTime() >= lastPaid)
       .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
     const overdue = !!s.nextBillingDate && daysUntil(s.nextBillingDate) < 0;
-    const group: Group = s.status !== 'active' ? 'ended' : rejected.length || overdue ? 'problem' : 'active';
-    return { ...s, rejected, group };
+    const kind = kindOf(s);
+    // Nothing is ever charged for a free subscription, so it cannot fail or be late.
+    const group: Group = s.status !== 'active' ? 'ended' : kind === 'paid' && (rejected.length || overdue) ? 'problem' : 'active';
+    return { ...s, rejected: kind === 'paid' ? rejected : [], group, kind };
   });
 }
 
@@ -115,9 +131,9 @@ export function downloadCsv(rows: Row[]) {
     const t = String(v ?? '');
     return /[",\n\r;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  const head = ['სახელი', 'ტელეფონი', 'User ID', 'პლანი', 'თანხა', 'ვალუტა', 'პერიოდი', 'სტატუსი', 'დაწყების თარიღი', 'შემდეგი გადახდა', 'ციკლები', 'სულ გადახდილი', 'Plan ID', 'Order ID', 'Rejected გადახდები', 'Rejected მიზეზი', 'შექმნის თარიღი', 'განახლების თარიღი'];
+  const head = ['სახელი', 'ტელეფონი', 'User ID', 'პლანი', 'ტიპი', 'თანხა', 'ვალუტა', 'პერიოდი', 'სტატუსი', 'დაწყების თარიღი', 'შემდეგი გადახდა', 'ციკლები', 'სულ გადახდილი', 'Plan ID', 'Order ID', 'Rejected გადახდები', 'Rejected მიზეზი', 'შექმნის თარიღი', 'განახლების თარიღი'];
   const lines = rows.map((r) =>
-    [r.person?.name, r.person?.phone, r.userId, r.planName, r.planPrice, r.currency, r.period, r.status, r.startDate, r.nextBillingDate, r.billingCycles, (r.totalPaid || 0).toFixed(2), r.planId, r.orderId, r.rejected.length, r.rejected[0] ? rejectReason(r.rejected[0]) : '', r.createdAt, r.updatedAt]
+    [r.person?.name, r.person?.phone, r.userId, r.planName, { paid: 'ფასიანი', euroins: 'EUROINS', gift: 'ნაჩუქარი' }[r.kind], r.planPrice, r.currency, r.period, r.status, r.startDate, r.nextBillingDate, r.billingCycles, (r.totalPaid || 0).toFixed(2), r.planId, r.orderId, r.rejected.length, r.rejected[0] ? rejectReason(r.rejected[0]) : '', r.createdAt, r.updatedAt]
       .map(cell)
       .join(';'),
   );

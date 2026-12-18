@@ -2,25 +2,34 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Badge, Button, Drawer, PageHeader, Stats, formatDate, input, panel } from '@/components/panel/ui';
+import { Alert, Badge, Button, Drawer, PageHeader, Stats, Tabs, formatDate, input, panel } from '@/components/panel/ui';
 import { phoneHref } from '@/components/leads/sources';
 import { API_BASE } from '@/lib/api';
 import {
   buildRows, daysUntil, downloadCsv, loadHistory, loadPeople, loadSubscriptions, monthly, paid, rejectReason,
-  type Group, type Payment, type Person, type Row, type Subscription,
+  type Payment, type Person, type Row, type Subscription,
 } from '@/components/subscriptions/data';
 
 const MONTHS = ['იანვარს', 'თებერვალს', 'მარტს', 'აპრილს', 'მაისს', 'ივნისს', 'ივლისს', 'აგვისტოს', 'სექტემბერს', 'ოქტომბერს', 'ნოემბერს', 'დეკემბერს'];
+const FROM = ['იანვრიდან', 'თებერვლიდან', 'მარტიდან', 'აპრილიდან', 'მაისიდან', 'ივნისიდან', 'ივლისიდან', 'აგვისტოდან', 'სექტემბრიდან', 'ოქტომბრიდან', 'ნოემბრიდან', 'დეკემბრიდან'];
 const gel = (v: number, currency = 'GEL') => `${(Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency === 'GEL' ? '₾' : currency}`;
 const per = (period: string) => (/year|annual/i.test(period) ? 'წელიწადში' : /week/i.test(period) ? 'კვირაში' : /month/i.test(period) ? 'თვეში' : period);
 const onDay = (date: string) => {
   const d = new Date(new Date(date).getTime() + 4 * 3_600_000);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 };
+const sinceDay = (date: string) => {
+  const d = new Date(new Date(date).getTime() + 4 * 3_600_000);
+  return `${d.getUTCDate()} ${FROM[d.getUTCMonth()]}`;
+};
 const statusName: Record<string, string> = { cancelled: 'გაუქმებული', expired: 'ვადაგასული', pending: 'მოლოდინში' };
 
 /** The one thing worth knowing about a subscription, as a sentence. */
 function whatNext(r: Row) {
+  if (r.kind !== 'paid') {
+    const from = r.kind === 'euroins' ? 'EUROINS-ის საჩუქარი' : 'ნაჩუქარი';
+    return r.group === 'ended' ? `${from}, ${statusName[r.status] || r.status}` : `${from}, ${sinceDay(r.startDate || r.createdAt)}, თანხა არ ეჭრება`;
+  }
   if (r.rejected.length) return `ვერ ჩამოეჭრა ${onDay(r.rejected[0].paymentDate)}: ${rejectReason(r.rejected[0])}`;
   if (r.group === 'ended') return statusName[r.status] || r.status;
   if (!r.nextBillingDate) return 'შემდეგი ჩამოჭრა დაგეგმილი არ არის';
@@ -29,11 +38,18 @@ function whatNext(r: Row) {
   return `შემდეგი ჩამოჭრა ${days === 0 ? 'დღეს' : days === 1 ? 'ხვალ' : `${onDay(r.nextBillingDate)} (${days} დღეში)`}`;
 }
 
-const groups: { key: Group; title: string }[] = [
-  { key: 'problem', title: 'ყურადღება სჭირდება' },
-  { key: 'active', title: 'აქტიური გამომწერები' },
-  { key: 'ended', title: 'დასრულებული' },
+type Tab = 'all' | 'paid' | 'problem' | 'euroins' | 'gift' | 'ended';
+
+/** Every tab except "all" and "ended" lists only subscriptions that are running. */
+const tabs: { key: Tab; label: string; has: (r: Row) => boolean }[] = [
+  { key: 'all', label: 'ყველა', has: () => true },
+  { key: 'paid', label: 'ფასიანი', has: (r) => r.kind === 'paid' && r.group !== 'ended' },
+  { key: 'problem', label: 'ვერ ეჭრება', has: (r) => r.group === 'problem' },
+  { key: 'euroins', label: 'EUROINS', has: (r) => r.kind === 'euroins' && r.group !== 'ended' },
+  { key: 'gift', label: 'ნაჩუქარი', has: (r) => r.kind === 'gift' && r.group !== 'ended' },
+  { key: 'ended', label: 'დასრულებული', has: (r) => r.group === 'ended' },
 ];
+const rank = (r: Row) => (r.group === 'problem' ? 0 : r.group === 'ended' ? 4 : { paid: 1, euroins: 2, gift: 3 }[r.kind]);
 
 export default function SubscriptionsPage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -43,7 +59,7 @@ export default function SubscriptionsPage() {
   const [warning, setWarning] = useState('');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState('');
-  const [showEnded, setShowEnded] = useState(false);
+  const [tab, setTab] = useState<Tab>('all');
   const [charging, setCharging] = useState(false);
   const [chargeResult, setChargeResult] = useState<{ ok: boolean; text: string }>();
 
@@ -86,16 +102,26 @@ export default function SubscriptionsPage() {
 
   const named = rows.map((r) => ({ ...r, person: people[r.userId] }));
   const term = query.trim().toLowerCase();
-  const visible = named.filter((r) => !term || `${r.person?.name} ${r.person?.phone?.replace(/\s/g, '')} ${r.person?.phone} ${r.userId} ${r.planName} ${r.orderId || ''}`.toLowerCase().includes(term));
+  const current = tabs.find((t) => t.key === tab)!;
+  const matches = named
+    .filter((r) => current.has(r))
+    .filter((r) => !term || `${r.person?.name} ${r.person?.phone?.replace(/\s/g, '')} ${r.person?.phone} ${r.userId} ${r.planName} ${r.orderId || ''}`.toLowerCase().includes(term))
+    // Failing first, then paying, gifts and finished; inside each, the next charge on top.
+    .sort((a, b) => rank(a) - rank(b) || String(a.nextBillingDate || '9').localeCompare(String(b.nextBillingDate || '9')));
   const open = named.find((r) => r._id === openId);
 
+  const count = (key: Tab) => rows.filter(tabs.find((t) => t.key === key)!.has).length;
   const active = rows.filter((r) => r.status === 'active');
-  const soon = active.filter((r) => r.nextBillingDate && daysUntil(r.nextBillingDate) >= 0 && daysUntil(r.nextBillingDate) <= 7);
-  const problems = rows.filter((r) => r.group === 'problem').length;
+  const paying = active.filter((r) => r.kind === 'paid');
+  const failing = rows.filter((r) => r.group === 'problem');
+  const soon = paying.filter((r) => r.nextBillingDate && daysUntil(r.nextBillingDate) >= 0 && daysUntil(r.nextBillingDate) <= 7);
+  const price = (list: Row[]) => list.reduce((s, r) => s + (Number(r.planPrice) || 0), 0);
+  const fresh = (days: number) => rows.filter((r) => daysUntil(r.createdAt) > -days).length;
+  const users = new Set(active.map((r) => r.userId)).size;
 
   return (
     <div className="space-y-5">
-      <PageHeader title="გამოწერები" description="ვინ იხდის, რამდენს და როდის ჩამოეჭრება შემდეგ">
+      <PageHeader title="გამოწერები" description="ვინ იხდის, ვის აქვს საჩუქრად და ვის ვერ ეჭრება">
         <Button onClick={() => downloadCsv(named)} disabled={!rows.length}>CSV</Button>
         <Button onClick={load} disabled={loading}>განახლება</Button>
         <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
@@ -107,55 +133,51 @@ export default function SubscriptionsPage() {
 
       <Stats
         items={[
-          { label: 'აქტიური გამომწერი', value: active.length, note: `სულ გაფორმებული ${rows.length}` },
-          { label: 'თვიური შემოსავალი', value: gel(active.reduce((s, r) => s + monthly(r), 0)), note: 'აქტიური გამოწერებიდან' },
-          { label: '7 დღეში ჩამოიჭრება', value: gel(soon.reduce((s, r) => s + (Number(r.planPrice) || 0), 0)), note: `${soon.length} გადახდა` },
-          { label: 'სულ შემოსული', value: gel(rows.reduce((s, r) => s + (r.totalPaid || 0), 0)), note: problems ? `${problems} საჭიროებს ყურადღებას` : 'პრობლემა არ არის' },
+          { label: 'სულ საბსქრიფშენი', value: rows.length, note: `ბოლო 30 დღეში +${fresh(30)}` },
+          { label: 'აქტიური', value: active.length, note: `${users} მომხმარებელი` },
+          { label: 'ფასიანი აქტიური', value: paying.length, note: 'თანხას იხდის' },
+          { label: 'ვერ ეჭრება', value: <span className={failing.length ? 'text-error-600' : ''}>{failing.length}</span>, note: `${gel(price(failing))} ჩამოუჭრელი` },
+          { label: 'EUROINS', value: count('euroins'), note: 'საჩუქრად, აქტიური' },
+          { label: 'ნაჩუქარი', value: count('gift'), note: 'ჩვენგან, აქტიური' },
+          { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
+          { label: 'ახალი 7 დღეში', value: fresh(7), note: `დღეს ${fresh(1)}` },
+          { label: 'თვიური შემოსავალი', value: gel(paying.reduce((s, r) => s + monthly(r), 0)), note: 'ფასიანი გამოწერებიდან' },
+          { label: '7 დღეში ჩამოიჭრება', value: gel(price(soon)), note: `${soon.length} გადახდა` },
+          { label: 'სულ შემოსული', value: gel(rows.reduce((s, r) => s + (r.totalPaid || 0), 0)), note: 'ყველა გამოწერიდან' },
+          { label: 'საშუალოდ ერთზე', value: gel(paying.length ? paying.reduce((s, r) => s + monthly(r), 0) / paying.length : 0), note: 'თვეში' },
         ]}
       />
 
+      <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
       <input className={`${input} w-full sm:w-96`} placeholder="ძებნა: სახელი, ნომერი, პაკეტი" value={query} onChange={(e) => setQuery(e.target.value)} />
 
       {loading && !rows.length && <p className="text-sm text-gray-500">იტვირთება…</p>}
-      {!loading && !error && !visible.length && <p className="py-8 text-center text-sm text-gray-500">გამოწერები არ მოიძებნა</p>}
+      {!loading && !error && !matches.length && <p className="py-8 text-center text-sm text-gray-500">გამოწერები არ მოიძებნა</p>}
 
-      {groups.map(({ key, title }) => {
-        const items = visible
-          .filter((r) => r.group === key)
-          .sort((a, b) => String(a.nextBillingDate || '9').localeCompare(String(b.nextBillingDate || '9')));
-        if (!items.length) return null;
-        const hidden = key === 'ended' && !showEnded && !term;
-        return (
-          <section key={key} className="space-y-2">
-            <div className="flex items-center gap-3">
-              <h2 className="text-base font-medium">{title}</h2>
-              <Badge tone={key === 'problem' ? 'red' : key === 'active' ? 'green' : 'gray'}>{items.length}</Badge>
-              {key === 'ended' && !term && <Button small onClick={() => setShowEnded(!showEnded)}>{showEnded ? 'დამალვა' : 'ჩვენება'}</Button>}
-            </div>
-            {!hidden && (
-              <ul className={`${panel} divide-y divide-gray-100 overflow-hidden dark:divide-gray-800`}>
-                {items.map((r) => (
-                  <li key={r._id}>
-                    <button type="button" onClick={() => setOpenId(r._id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-white/5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#d6d0fb] to-[#ffdcc6] text-[#101115]" aria-hidden="true">
-                        {(r.person?.name || r.person?.phone || '?').charAt(0)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{r.person?.name || r.person?.phone || <span className="raw">{r.userId}</span>}</span>
-                        <span className={`block text-sm ${key === 'problem' ? 'text-error-600' : 'text-gray-500'}`}>{whatNext(r)}</span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block font-medium tabular-nums">{gel(r.planPrice, r.currency)} {per(r.period)}</span>
-                        <span className="block text-sm text-gray-500">{r.planName}, გადაიხადა {gel(r.totalPaid, r.currency)}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        );
-      })}
+      {matches.length > 0 && (
+        <ul className={`${panel} divide-y divide-gray-100 overflow-hidden dark:divide-gray-800`}>
+          {matches.map((r) => (
+            <li key={r._id}>
+              <button type="button" onClick={() => setOpenId(r._id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-white/5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#d6d0fb] to-[#ffdcc6] text-[#101115]" aria-hidden="true">
+                  {(r.person?.name || r.person?.phone || '?').charAt(0)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{r.person?.name || r.person?.phone || <span className="raw">{r.userId}</span>}</span>
+                  <span className={`block text-sm ${r.group === 'problem' ? 'text-error-600' : 'text-gray-500'}`}>{whatNext(r)}</span>
+                </span>
+                <Badge tone={r.group === 'problem' ? 'red' : r.group === 'ended' ? 'gray' : r.kind === 'paid' ? 'green' : 'orange'}>
+                  {r.group === 'problem' ? 'ვერ ეჭრება' : r.group === 'ended' ? statusName[r.status] || r.status : { paid: 'ფასიანი', euroins: 'EUROINS', gift: 'ნაჩუქარი' }[r.kind]}
+                </Badge>
+                <span className="w-44 shrink-0 text-right">
+                  <span className="block font-medium tabular-nums">{r.kind === 'paid' ? `${gel(r.planPrice, r.currency)} ${per(r.period)}` : 'უფასო'}</span>
+                  <span className="block truncate text-sm text-gray-500">{r.planName}{r.totalPaid ? `, ${gel(r.totalPaid, r.currency)}` : ''}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {open && <Details key={open._id} row={open} onClose={() => setOpenId('')} onDeleted={() => { setOpenId(''); load(); }} />}
     </div>
@@ -193,7 +215,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
   };
 
   const facts: [string, React.ReactNode][] = [
-    ['პაკეტი', `${row.planName}, ${gel(row.planPrice, row.currency)} ${per(row.period)}`],
+    ['პაკეტი', row.kind === 'paid' ? `${row.planName}, ${gel(row.planPrice, row.currency)} ${per(row.period)}` : `${row.planName}, უფასო`],
     ['მდგომარეობა', whatNext(row)],
     ['დაიწყო', formatDate(row.startDate || row.createdAt)],
     ['გადაიხადა', `${gel(row.totalPaid, row.currency)}, ${row.billingCycles || 0}-ჯერ`],
