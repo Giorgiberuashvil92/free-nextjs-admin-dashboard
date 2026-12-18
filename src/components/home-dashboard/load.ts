@@ -1,6 +1,7 @@
 /** Everything the main page shows. Each source fails on its own, so one error never blanks the page. */
 import { apiGetJson } from '@/lib/api';
 import { sources } from '@/components/leads/sources';
+import type { Color } from './Charts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -82,25 +83,29 @@ export type Money = {
   month: number;
   daily: { day: string; value: number }[];
   /** What people paid for in the last 30 days, biggest first. */
-  sources: { label: string; value: number }[];
+  sources: { label: string; value: number; color: Color }[];
   partial: boolean;
 };
 
-const CONTEXTS: [RegExp, string][] = [
-  [/car_fines/, 'ჯარიმების გამოწერა'],
-  [/carfax/, 'CarFAX'],
-  [/obd/, 'OBD სკანერი'],
-  [/damage/, 'დაზიანების შეფასება'],
-  [/subscription|recurring|premium/, 'პრემიუმ საბსქრიფშენი'],
-  [/upgrade|renewal/, 'პარტნიორის განთავსება'],
-  [/test/, 'სატესტო'],
+/** A colour belongs to the thing, not to its place in the ranking. */
+const CONTEXTS: [RegExp, string, Color][] = [
+  [/car_fines/, 'ჯარიმების გამოწერა', 'orange'],
+  [/carfax/, 'CarFAX', 'aqua'],
+  [/obd/, 'OBD სკანერი', 'yellow'],
+  [/damage/, 'დაზიანების შეფასება', 'pink'],
+  [/subscription|recurring|premium/, 'პრემიუმ საბსქრიფშენი', 'blue'],
+  [/upgrade|renewal/, 'პარტნიორის განთავსება', 'violet'],
+  [/test/, 'სატესტო', 'red'],
 ];
-const contextLabel = (context: string) => CONTEXTS.find(([re]) => re.test(context))?.[1] || context || 'სხვა';
+const contextOf = (context: string) => {
+  const found = CONTEXTS.find(([re]) => re.test(context));
+  return found ? { label: found[1], color: found[2] } : { label: context || 'სხვა', color: 'green' as Color };
+};
 
 export async function loadMoney(): Promise<Money> {
   const rows = list(await apiGetJson<Any>(`/api/payments?limit=${PAYMENT_LIMIT}`));
   const byDay = new Map<string, number>();
-  const bySource = new Map<string, number>();
+  const bySource = new Map<string, { value: number; color: Color }>();
   const monthStart = dayKey(Date.now() - 29 * 86_400_000);
   for (const p of rows) {
     if (p.status !== 'completed' && p.status !== 'success') continue;
@@ -111,8 +116,8 @@ export async function loadMoney(): Promise<Money> {
     const amount = Number(p.amount) || 0;
     byDay.set(day, (byDay.get(day) || 0) + amount);
     if (day >= monthStart) {
-      const label = contextLabel(String(p.context || ''));
-      bySource.set(label, (bySource.get(label) || 0) + amount);
+      const { label, color } = contextOf(String(p.context || ''));
+      bySource.set(label, { color, value: (bySource.get(label)?.value || 0) + amount });
     }
   }
   const now = Date.now();
@@ -123,6 +128,6 @@ export async function loadMoney(): Promise<Money> {
   const sum = (days: number) => daily.slice(-days).reduce((s, d) => s + d.value, 0);
   const oldest = rows.length ? new Date(rows[rows.length - 1].paymentDate).getTime() : now;
   // Payments come newest first; if the page is full and doesn't reach back 30 days, the month is incomplete.
-  const top = [...bySource].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+  const top = [...bySource].map(([label, v]) => ({ label, ...v })).sort((a, b) => b.value - a.value);
   return { today: sum(1), week: sum(7), month: sum(30), daily, sources: top, partial: rows.length === PAYMENT_LIMIT && oldest > now - 30 * 86_400_000 };
 }

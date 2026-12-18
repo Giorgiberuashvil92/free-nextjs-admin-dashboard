@@ -17,8 +17,8 @@ export default function AdminLayout({
   const mainContentMargin = isMobileOpen
     ? "ml-0"
     : isExpanded || isHovered
-    ? "lg:ml-[290px]"
-    : "lg:ml-[90px]";
+    ? "lg:ml-[258px]"
+    : "lg:ml-[88px]";
 
   return (
     <div className="min-h-screen xl:flex">
@@ -27,12 +27,16 @@ export default function AdminLayout({
       <Backdrop />
       {/* Main Content Area */}
       <div
-        className={`flex-1 transition-all  duration-300 ease-in-out ${mainContentMargin}`}
+        className={`min-w-0 flex-1 transition-all  duration-300 ease-in-out ${mainContentMargin}`}
       >
         {/* Header */}
         <AppHeader />
         {/* Page Content */}
-        <div className="p-4 mx-auto  md:p-6">{children}</div>
+        <main className="p-2.5">
+          <div className="min-h-[calc(100dvh-76px)] rounded-2xl border border-[#e7e7eb] bg-white p-4 md:p-6 dark:border-gray-800 dark:bg-gray-900">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

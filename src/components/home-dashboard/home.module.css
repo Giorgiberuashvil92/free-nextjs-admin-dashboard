@@ -1,23 +1,22 @@
-/* Same calm look as the AI operator panel: white sheet, thin borders, one blue series, colour only on what waits. */
+/* The calm operator-panel look, with a lively colour per chart. */
 .home {
   --ink: #101115; --muted: #4a4b53; --faint: #62636d; --edge: #e7e7eb; --rule: #ececf0; --axis: #c9cad1;
-  --sheet: #fff; --hover: #f7f7f9; --series: #2a78d6; --series-deep: #1c5cab; --wait-bg: #ffe8d1; --wait-ink: #8a4100;
-  --tip: #1b1c21; --tip-ink: #fff;
-  font-family: "Google Sans Variable", system-ui, sans-serif; text-transform: uppercase; color: var(--ink);
-  background: var(--sheet); border: 1px solid var(--edge); border-radius: 16px;
+  --hover: #f7f7f9; --wait-bg: #ffe8d1; --wait-ink: #8a4100; --tip: #1b1c21; --tip-ink: #fff;
+  --blue: #2a78d6; --orange: #eb6834; --aqua: #1baf7a; --yellow: #eda100; --pink: #e87ba4; --green: #008300; --violet: #4a3aa7; --red: #e34948;
+  color: var(--ink);
 }
 :global(.dark) .home {
   --ink: #f2f2f4; --muted: #b9bac2; --faint: #92939d; --edge: #2b2d36; --rule: #2b2d36; --axis: #454753;
-  --sheet: #16171c; --hover: #1f2027; --series: #3987e5; --series-deep: #6aa6ee; --wait-bg: #4a2a0a; --wait-ink: #ffc58a;
+  --hover: #1f2027; --wait-bg: #4a2a0a; --wait-ink: #ffc58a;
   --tip: #f2f2f4; --tip-ink: #16171c;
+  --blue: #3987e5; --orange: #d95926; --aqua: #199e70; --yellow: #c98500; --pink: #d55181; --green: #008300; --violet: #9085e9; --red: #e66767;
 }
-.home button { text-transform: uppercase; }
-.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 24px 32px 20px; border-bottom: 1px solid var(--rule); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 0 0 20px; border-bottom: 1px solid var(--rule); }
 .head h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
 .head p { margin-top: 4px; font-size: 14px; color: var(--muted); min-height: 21px; }
 .button { min-height: 44px; padding: 0 20px; border: 1px solid var(--axis); border-radius: 10px; font-size: 14px; cursor: pointer; }
 .button:hover { background: var(--hover); }
-.body { display: flex; flex-direction: column; gap: 16px; padding: 24px 32px 32px; }
+.body { display: flex; flex-direction: column; gap: 16px; padding-top: 20px; }
 .error { padding: 12px 18px; border-radius: 10px; background: var(--wait-bg); color: var(--wait-ink); font-size: 14px; }
 .muted { font-size: 14px; color: var(--muted); }
 
@@ -25,7 +24,8 @@
 .card { border: 1px solid var(--edge); border-radius: 14px; min-width: 0; }
 .tile { display: block; padding: 18px 20px; }
 a.tile:hover { background: var(--hover); }
-.tile span { display: block; font-size: 13px; color: var(--muted); }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 3px; background: var(--series); }
+.tile > span { display: block; font-size: 13px; color: var(--muted); }
 .tile b { display: block; margin: 8px 0 4px; font-size: 34px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tile small { font-size: 12px; color: var(--faint); }
 
@@ -40,9 +40,9 @@ a.tile:hover { background: var(--hover); }
 .scale { display: flex; flex-direction: column; justify-content: space-between; height: 201px; font-size: 12px; line-height: 1; color: var(--faint); text-align: right; transform: translateY(-6px); }
 .chart { display: flex; align-items: flex-end; gap: 2px; height: 190px; border-bottom: 1px solid var(--axis); background: linear-gradient(var(--rule), var(--rule)) top / 100% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat; }
 .bar { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
-.bar i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--series); }
+.bar i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--series, var(--blue)); }
 .bar:hover, .bar:focus { background: var(--hover); }
-.bar:hover i, .bar:focus i { background: var(--series-deep); }
+.bar:hover i, .bar:focus i { filter: brightness(0.82); }
 .tip { display: none; position: absolute; top: 0; z-index: 1; padding: 6px 10px; border-radius: 10px; background: var(--tip); color: var(--tip-ink); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .bar:hover .tip, .bar:focus .tip { display: block; }
 .bar:nth-child(-n+4) .tip { left: 0; }
@@ -57,12 +57,11 @@ a.tile:hover { background: var(--hover); }
 .rank { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 40px; padding: 0 8px; border-radius: 10px; font-size: 14px; }
 a.rank:hover { background: var(--hover); }
 .track { display: flex; }
-.track i { height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--series); }
+.track i { height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--series, var(--blue)); }
 .value { min-width: 34px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .value[data-wait] { padding: 0 8px; border-radius: 7px; background: var(--wait-bg); color: var(--wait-ink); font-size: 12px; line-height: 22px; text-align: center; }
 
 @media (max-width: 1100px) { .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
-  .head, .body { padding-left: 16px; padding-right: 16px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

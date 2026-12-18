@@ -114,7 +114,7 @@ function LeadDrawer({ lead, data, onClose }: { lead: Lead; data: LeadsState; onC
           {lead.details.filter(([, v]) => v).map(([label, value]) => (
             <div key={label}>
               <dt className="text-gray-500">{label}</dt>
-              <dd className="whitespace-pre-line break-words">{value}</dd>
+              <dd className={`whitespace-pre-line break-words ${label === 'User ID' || label === 'ელ. ფოსტა' ? 'raw' : ''}`}>{value}</dd>
             </div>
           ))}
         </dl>

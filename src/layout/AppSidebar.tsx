@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "../context/SidebarContext";
 import {
-  BellIcon,
+  PaperPlaneIcon,
   BoxCubeIcon,
   BoxIconLine,
   ChatIcon,
@@ -12,7 +12,6 @@ import {
   DollarLineIcon,
   FolderIcon,
   GridIcon,
-  HorizontaLDots,
   PageIcon,
   PieChartIcon,
   TableIcon,
@@ -129,7 +128,7 @@ const navItems: NavItem[] = [
     ],
   },
   {
-    icon: <BellIcon />,
+    icon: <PaperPlaneIcon />,
     name: "მარკეტინგი",
     subItems: [
       { name: "SMS მარკეტინგი", path: "/sms-marketing" },
@@ -168,7 +167,7 @@ const AppSidebar: React.FC = () => {
     navItems: NavItem[],
     menuType: "main" | "others"
   ) => (
-    <ul className="flex flex-col gap-4">
+    <ul className="flex flex-col gap-0.5">
       {navItems.map((nav, index) => (
         <li key={nav.name}>
           {nav.subItems ? (
@@ -185,7 +184,7 @@ const AppSidebar: React.FC = () => {
               }`}
             >
               <span
-                className={` ${
+                className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:shrink-0 [&>svg]:scale-75 ${
                   effectiveOpenSubmenu?.type === menuType && effectiveOpenSubmenu?.index === index
                     ? "menu-item-icon-active"
                     : "menu-item-icon-inactive"
@@ -198,10 +197,10 @@ const AppSidebar: React.FC = () => {
               )}
               {(isExpanded || isHovered || isMobileOpen) && (
                 <ChevronDownIcon
-                  className={`ml-auto w-5 h-5 transition-transform duration-200  ${
+                  className={`ml-auto size-4 shrink-0 text-[#62636d] transition-transform duration-200  ${
                     effectiveOpenSubmenu?.type === menuType &&
                     effectiveOpenSubmenu?.index === index
-                      ? "rotate-180 text-brand-500"
+                      ? "rotate-180"
                       : ""
                   }`}
                 />
@@ -216,7 +215,7 @@ const AppSidebar: React.FC = () => {
                 }`}
               >
                 <span
-                  className={`${
+                  className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:shrink-0 [&>svg]:scale-75 ${
                     isActive(nav.path)
                       ? "menu-item-icon-active"
                       : "menu-item-icon-inactive"
@@ -243,7 +242,7 @@ const AppSidebar: React.FC = () => {
                     : "0px",
               }}
             >
-              <ul className="mt-2 space-y-1 ml-9">
+              <ul className="mt-0.5 space-y-0.5 ml-7">
                 {nav.subItems.map((subItem) => (
                   <li key={subItem.name}>
                     <Link
@@ -349,21 +348,15 @@ const AppSidebar: React.FC = () => {
 
   return (
     <aside
-      className={`fixed mt-16 flex flex-col lg:mt-0 top-0 px-5 left-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-screen transition-all duration-300 ease-in-out z-50 border-r border-gray-200 
-        ${
-          isExpanded || isMobileOpen
-            ? "w-[290px]"
-            : isHovered
-            ? "w-[290px]"
-            : "w-[90px]"
-        }
+      className={`fixed left-0 top-0 z-50 flex h-dvh flex-col overflow-hidden border border-[#e7e7eb] bg-[#fbfbfc] px-3 text-[#101115] transition-all duration-300 ease-in-out lg:left-2.5 lg:top-2.5 lg:h-[calc(100dvh-20px)] lg:rounded-2xl dark:border-gray-800 dark:bg-gray-900 dark:text-white
+        ${isExpanded || isHovered || isMobileOpen ? "w-[248px]" : "w-[68px]"}
         ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0`}
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <div
-        className={`py-8 flex  ${
+        className={`px-2 pt-5 pb-4 flex ${
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
@@ -371,23 +364,10 @@ const AppSidebar: React.FC = () => {
           {isExpanded || isHovered || isMobileOpen ? "MARTE" : "M"}
         </Link>
       </div>
-      <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar">
-        <nav className="mb-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 no-scrollbar">
+        <nav>
           <div className="flex flex-col gap-4">
             <div>
-              <h2
-                className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
-                  !isExpanded && !isHovered
-                    ? "lg:justify-center"
-                    : "justify-start"
-                }`}
-              >
-                {isExpanded || isHovered || isMobileOpen ? (
-                  "მენიუ"
-                ) : (
-                  <HorizontaLDots />
-                )}
-              </h2>
               {renderMenuItems(navItems, "main")}
             </div>
           </div>

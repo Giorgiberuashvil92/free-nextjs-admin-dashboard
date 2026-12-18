@@ -3,15 +3,15 @@
 /** Shared building blocks, so every management page looks and behaves the same. */
 import React, { useEffect } from 'react';
 
-export const panel = 'rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]';
+export const panel = 'rounded-[14px] border border-[#e7e7eb] bg-white dark:border-gray-800 dark:bg-white/[0.03]';
 export const input =
-  'rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:text-white';
+  'min-h-10 rounded-[10px] border border-[#8b8c97] bg-transparent px-3 py-2 text-sm outline-none focus:border-[#5b4fd6] dark:border-gray-700 dark:text-white';
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-800 dark:text-white/90">{title}</h1>
+        <h1 className="text-[22px] font-medium tracking-[-0.01em] text-gray-800 dark:text-white/90">{title}</h1>
         {description && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{description}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -25,7 +25,7 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
       {items.map((item) => (
         <div key={item.label} className={`${panel} p-5`}>
           <p className="text-sm text-gray-500 dark:text-gray-400">{item.label}</p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-gray-800 dark:text-white/90">{item.value}</p>
+          <p className="mt-2 text-[34px] leading-tight font-medium tracking-[-0.02em] tabular-nums text-gray-800 dark:text-white/90">{item.value}</p>
           {item.note && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{item.note}</p>}
         </div>
       ))}
@@ -35,15 +35,15 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { key: T; label: string }[] }) {
   return (
-    <div role="tablist" className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
+    <div role="tablist" className="flex flex-wrap gap-0.5">
       {items.map((t) => (
         <button
           key={t.key}
           role="tab"
           aria-selected={value === t.key}
           onClick={() => onChange(t.key)}
-          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${
-            value === t.key ? 'border-brand-500 text-brand-500' : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-white'
+          className={`min-h-10 rounded-[10px] px-3.5 text-sm ${
+            value === t.key ? 'bg-[#ebebee] font-medium text-[#101115] dark:bg-white/10 dark:text-white' : 'text-[#4a4b53] hover:bg-[#f1f1f3] dark:text-gray-400 dark:hover:bg-white/5'
           }`}
         >
           {t.label}
@@ -54,7 +54,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 }
 
 const variants = {
-  primary: 'bg-brand-500 text-white hover:bg-brand-600',
+  primary: 'bg-[#1b1c21] text-white hover:bg-black dark:bg-white dark:text-[#101115] dark:hover:bg-gray-200',
   secondary: 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5',
   danger: 'border border-error-200 text-error-600 hover:bg-error-50 dark:border-error-500/40 dark:hover:bg-error-500/10',
 };
@@ -69,7 +69,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`rounded-lg font-medium disabled:cursor-not-allowed disabled:opacity-50 ${small ? 'px-2.5 py-1 text-xs' : 'px-4 py-2 text-sm'} ${variants[variant]} ${className}`}
+      className={`rounded-[10px] disabled:cursor-not-allowed disabled:opacity-50 ${small ? 'min-h-8 px-3 py-1 text-xs' : 'min-h-10 px-4 py-2 text-sm'} ${variants[variant]} ${className}`}
     />
   );
 }
@@ -96,7 +96,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
         <thead>
           <tr className="border-b border-gray-200 text-left text-gray-500 dark:border-gray-800 dark:text-gray-400">
             {head.map((h) => (
-              <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
+              <th key={h} className="whitespace-nowrap px-4 py-3 text-xs font-normal">{h}</th>
             ))}
           </tr>
         </thead>
