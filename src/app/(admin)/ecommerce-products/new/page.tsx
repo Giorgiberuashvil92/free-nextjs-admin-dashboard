@@ -8,6 +8,9 @@ import ImageUpload from "@/components/ImageUpload";
 const CATEGORIES = [
   "parts",
   "oils",
+  "tires",
+  "battery",
+  "chemicals",
   "accessories",
   "interior",
   "tools",

@@ -80,22 +80,24 @@ const navItems: NavItem[] = [
     ],
   },
   {
+    icon: <TableIcon />,
+    name: "კლიენტების მოთხოვნები",
+    path: "/leads",
+  },
+  {
     icon: <BoxIconLine />,
-    name: "კომერცია",
+    name: "მაღაზია",
     subItems: [
-      { name: "Ecommerce Shop", path: "/ecommerce-products" },
-      { name: "მიტანის პროდუქტები", path: "/delivery-products" },
-      { name: "მიტანის მოთხოვნები", path: "/delivery-leads" },
-      { name: "ნაწილების მოთხოვნები", path: "/part-leads" },
-      { name: "დაზღვევის მოთხოვნები", path: "/insurance-leads" },
-      { name: "Auto1 მოთხოვნები", path: "/auto1-leads" },
-      { name: "CarFAX მოთხოვნები", path: "/carfax-users" },
+      { name: "პროდუქტები", path: "/ecommerce-products" },
       { name: "OBD შეკვეთები", path: "/obd-orders" },
-      { name: "ექსკლუზიური შეთავაზება", path: "/exclusive-offer-requests" },
-      { name: "ქეშბექის ინვოისები", path: "/cashback" },
-      { name: "შეხსენებები & შეთავაზებები", path: "/reminders-offers" },
-      { name: "ოფერების მართვა", path: "/offers-admin" },
-      { name: "მთავარი გვერდის მართვა", path: "/home-builder" },
+    ],
+  },
+  {
+    icon: <PageIcon />,
+    name: "აპის შიგთავსი",
+    subItems: [
+      { name: "მთავარი გვერდის აწყობა", path: "/home-builder" },
+      { name: "შეთავაზებები", path: "/offers" },
     ],
   },
   {

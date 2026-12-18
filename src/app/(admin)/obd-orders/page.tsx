@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Badge, Button, Drawer, PageHeader, Table, input, panel } from "@/components/panel/ui";
 
 type Status = "pending_payment" | "paid" | "processing" | "shipped" | "delivered";
 type Order = {
@@ -46,6 +47,7 @@ export default function ObdOrdersPage() {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [tracking, setTracking] = useState<Record<string, string>>({});
+  const [openId, setOpenId] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,41 +89,67 @@ export default function ObdOrdersPage() {
     }
   };
 
+  const open = orders.find((order) => order._id === openId);
+  const statusTone = (status: Status) => (status === "delivered" ? "green" : status === "paid" ? "orange" : "gray");
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold text-gray-900 dark:text-white">OBD სკანერის შეკვეთები</h1><p className="mt-1 text-sm text-gray-500">ფიზიკური მოწყობილობების მიწოდება · ბოლო 200 შეკვეთა</p></div>
-        <button type="button" onClick={() => void load()} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">განახლება</button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader title="OBD სკანერის შეკვეთები" description="ფიზიკური მოწყობილობების მიწოდება, ბოლო 200 შეკვეთა">
+        <Button onClick={() => void load()} disabled={loading}>განახლება</Button>
+      </PageHeader>
       <div className="flex flex-wrap gap-2">
         {(["all", "pending_payment", "paid", "processing", "shipped", "delivered"] as const).map((status) => (
-          <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full border px-3 py-1.5 text-sm ${filter === status ? "border-indigo-600 bg-indigo-600 text-white" : "border-gray-200 bg-white text-gray-600"}`}>
-            {status === "all" ? "ყველა" : labels[status]} ({status === "all" ? orders.length : orders.filter((order) => order.status === status).length})
-          </button>
+          <Button key={status} small variant={filter === status ? "primary" : "secondary"} onClick={() => setFilter(status)}>
+            {status === "all" ? "ყველა" : labels[status]} {status === "all" ? orders.length : orders.filter((order) => order.status === status).length}
+          </Button>
         ))}
       </div>
-      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {loading ? <p className="text-sm text-gray-500">იტვირთება…</p> : visible.length === 0 ? <p className="rounded-2xl border border-gray-200 bg-white p-6 text-sm text-gray-500">შეკვეთები არ მოიძებნა.</p> : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {visible.map((order) => <article key={order._id} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><h2 className="font-semibold text-gray-900 dark:text-white">{order.recipient}</h2><p className="text-xs text-gray-500">{formatDate(order.createdAt)} · {order.userId}</p></div>
-              <span className={`rounded-full px-3 py-1 text-xs font-medium ${order.status === "pending_payment" ? "bg-amber-50 text-amber-700" : order.status === "delivered" ? "bg-green-50 text-green-700" : "bg-indigo-50 text-indigo-700"}`}>{labels[order.status] || order.status}</span>
-            </div>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="text-gray-500">ტელეფონი</dt><dd><a href={`tel:${order.phone}`} className="font-medium text-indigo-600">{order.phone}</a></dd></div>
-              <div><dt className="text-gray-500">მიწოდება</dt><dd className="font-medium text-gray-900 dark:text-white">{order.deliveryFee} ₾ · {order.zone === "tbilisi" ? "თბილისი" : "სხვა ქალაქი / სოფელი"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-gray-500">მისამართი</dt><dd className="font-medium text-gray-900 dark:text-white">{order.city}, {order.address}</dd></div>
-              {order.notes && <div className="sm:col-span-2"><dt className="text-gray-500">მითითება</dt><dd className="text-gray-900 dark:text-white">{order.notes}</dd></div>}
-              {order.paidAt && <div><dt className="text-gray-500">გადახდილია</dt><dd>{formatDate(order.paidAt)}</dd></div>}
-              {order.tracking && <div><dt className="text-gray-500">გზავნილის ნომერი</dt><dd>{order.tracking}</dd></div>}
+      {error && !open && <Alert>{error}</Alert>}
+      <div className={panel}>
+        <Table head={["ვინ", "ტელეფონი", "სად", "თარიღი", "სტატუსი"]} empty={visible.length ? undefined : loading ? "იტვირთება…" : "შეკვეთები არ მოიძებნა"}>
+          {visible.map((order) => (
+            <tr key={order._id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5" onClick={() => { setError(""); setOpenId(order._id); }}>
+              <td className="font-medium"><button type="button" className="text-left hover:text-brand-500">{order.recipient}</button></td>
+              <td className="whitespace-nowrap tabular-nums"><a href={`tel:${order.phone}`} className="text-brand-500 hover:underline" onClick={(e) => e.stopPropagation()}>{order.phone}</a></td>
+              <td className="max-w-xs truncate">{order.city}, {order.address}</td>
+              <td className="whitespace-nowrap">{formatDate(order.createdAt)}</td>
+              <td><Badge tone={statusTone(order.status)}>{labels[order.status] || order.status}</Badge></td>
+            </tr>
+          ))}
+        </Table>
+      </div>
+
+      {open && (
+        <Drawer title={open.recipient} onClose={() => setOpenId("")}>
+          <div className="space-y-5 text-sm">
+            {error && <Alert>{error}</Alert>}
+            <Badge tone={statusTone(open.status)}>{labels[open.status] || open.status}</Badge>
+            <dl className="space-y-3">
+              {([
+                ["ტელეფონი", open.phone],
+                ["მისამართი", `${open.city}, ${open.address}`],
+                ["მიწოდება", `${open.deliveryFee} ₾, ${open.zone === "tbilisi" ? "თბილისი" : "სხვა ქალაქი / სოფელი"}`],
+                ["მითითება", open.notes],
+                ["შეიკვეთა", formatDate(open.createdAt)],
+                ["გადახდილია", open.paidAt && formatDate(open.paidAt)],
+                ["გზავნილის ნომერი", open.tracking],
+                ["User ID", open.userId],
+              ] as [string, string | undefined][]).filter(([, value]) => value).map(([label, value]) => (
+                <div key={label}><dt className="text-gray-500">{label}</dt><dd className="break-words">{value}</dd></div>
+              ))}
             </dl>
-            {nextStatus[order.status] && <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-100 pt-4">
-              {order.status === "processing" && <label className="flex-1 text-xs text-gray-500">გზავნილის ნომერი<input value={tracking[order._id] ?? order.tracking ?? ""} onChange={(event) => setTracking((prev) => ({ ...prev, [order._id]: event.target.value }))} maxLength={200} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900" /></label>}
-              <button type="button" disabled={saving !== null} onClick={() => void update(order)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving === order._id ? "ინახება…" : nextStatus[order.status]?.label}</button>
-            </div>}
-          </article>)}
-        </div>
+            {open.status === "processing" && (
+              <label className="block text-gray-500">გზავნილის ნომერი
+                <input value={tracking[open._id] ?? open.tracking ?? ""} onChange={(event) => setTracking((prev) => ({ ...prev, [open._id]: event.target.value }))} maxLength={200} className={`${input} mt-1 w-full`} />
+              </label>
+            )}
+            {nextStatus[open.status] && (
+              <Button variant="primary" disabled={saving !== null} onClick={() => void update(open)}>
+                {saving === open._id ? "ინახება…" : nextStatus[open.status]?.label}
+              </Button>
+            )}
+          </div>
+        </Drawer>
       )}
     </div>
   );

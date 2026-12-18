@@ -8,6 +8,9 @@ import { apiGetJson, apiPatch } from "@/lib/api";
 const CATEGORIES = [
   "parts",
   "oils",
+  "tires",
+  "battery",
+  "chemicals",
   "accessories",
   "interior",
   "tools",
