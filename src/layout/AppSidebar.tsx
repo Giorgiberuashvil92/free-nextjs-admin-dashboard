@@ -1,376 +1,196 @@
 "use client";
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSidebar } from "../context/SidebarContext";
+import { ChevronDownIcon } from "../icons/index";
 import {
-  PaperPlaneIcon,
-  BoxCubeIcon,
-  BoxIconLine,
-  ChatIcon,
-  ChevronDownIcon,
-  DollarLineIcon,
-  FolderIcon,
-  GridIcon,
-  PageIcon,
-  PieChartIcon,
-  TableIcon,
-  UserCircleIcon,
-} from "../icons/index";
+  activeLinkPath,
+  containsPath,
+  isGroup,
+  navigation,
+  type NavNode,
+} from "./navigation";
 
-type NavItem = {
-  name: string;
-  icon: React.ReactNode;
-  path?: string;
-  subItems?: { name: string; path: string; pro?: boolean; new?: boolean }[];
-};
+/** Reports the query string; kept apart so the sidebar itself never waits on Suspense. */
+function SearchReader({ onChange }: { onChange: (search: string) => void }) {
+  const search = useSearchParams().toString();
+  useEffect(() => onChange(search), [search, onChange]);
+  return null;
+}
 
-const navItems: NavItem[] = [
-  {
-    icon: <GridIcon />,
-    name: "მთავარი",
-    path: "/",
-  },
-  {
-    icon: <PieChartIcon />,
-    name: "ანალიტიკა",
-    path: "/analytics",
-  },
-  {
-    icon: <UserCircleIcon />,
-    name: "მომხმარებლები",
-    subItems: [
-      { name: "მომხმარებლები", path: "/users" },
-      { name: "ყველაზე აქტიურები", path: "/active-users" },
-      { name: "შესვლის ისტორია", path: "/login-history" },
-      { name: "დღევანდელი შესვლები", path: "/today-logins" },
-      { name: "შესვლის ანალიტიკა", path: "/engagement-analytics" },
-      { name: "მომხმარებლის მოვლენები", path: "/user-events" },
-    ],
-  },
-  {
-    icon: <DollarLineIcon />,
-    name: "ფინანსები",
-    subItems: [
-      { name: "საბსქრიფშენები", path: "/subscriptions" },
-      { name: "გადახდები", path: "/payments" },
-      { name: "დაფინანსების მოთხოვნები", path: "/financing-leads" },
-      { name: "ლოიალობა", path: "/loyalty" },
-      { name: "რეფერალები", path: "/referrals" },
-      { name: "რეფერალების ისტორია", path: "/referrals-history" },
-    ],
-  },
-  {
-    icon: <BoxCubeIcon />,
-    name: "მარკეტფლეისი",
-    subItems: [
-      { name: "სერვისები", path: "/services" },
-      { name: "ავტო სერვისები", path: "/auto-services" },
-      { name: "მექანიკოსები", path: "/mechanics" },
-      { name: "ევაკუატორები", path: "/evacuators" },
-      { name: "ავტოსამრეცხაოები", path: "/carwashes" },
-      { name: "მაღაზიები", path: "/stores" },
-      { name: "ნაწილები", path: "/parts" },
-      { name: "დაშლილები", path: "/dismantlers" },
-      { name: "დითეილინგი", path: "/detailing" },
-      { name: "ინტერიერი", path: "/interior" },
-    ],
-  },
-  {
-    icon: <TableIcon />,
-    name: "კლიენტების მოთხოვნები",
-    path: "/leads",
-  },
-  {
-    icon: <BoxIconLine />,
-    name: "მაღაზია",
-    subItems: [
-      { name: "პროდუქტები", path: "/ecommerce-products" },
-      { name: "OBD შეკვეთები", path: "/obd-orders" },
-    ],
-  },
-  {
-    icon: <PageIcon />,
-    name: "აპის შიგთავსი",
-    subItems: [
-      { name: "მთავარი გვერდის აწყობა", path: "/home-builder" },
-      { name: "შეთავაზებები", path: "/offers" },
-    ],
-  },
-  {
-    icon: <FolderIcon />,
-    name: "მანქანები",
-    subItems: [
-      { name: "მომხმარებლების მანქანები", path: "/cars" },
-      { name: "ჯარიმები", path: "/fines" },
-      { name: "გაქირავება", path: "/car-rentals" },
-      { name: "ბრენდები და მოდელები", path: "/car-brands" },
-    ],
-  },
-  {
-    icon: <PageIcon />,
-    name: "რუკა",
-    subItems: [
-      { name: "რადარები", path: "/radars" },
-      { name: "EV დამუხტვა", path: "/ev-charging" },
-      { name: "EV პრომო კოდები", path: "/ev-promo-codes" },
-    ],
-  },
-  {
-    icon: <PageIcon />,
-    name: "კონტენტი",
-    subItems: [
-      { name: "სტორიები", path: "/stories" },
-      { name: "სიახლეები", path: "/news-feed" },
-      { name: "პოსტები", path: "/posts" },
-      { name: "კატეგორიები", path: "/categories" },
-      { name: "კომუნიტი & კლუბები", path: "/community-clubs" },
-    ],
-  },
-  {
-    icon: <PaperPlaneIcon />,
-    name: "მარკეტინგი",
-    subItems: [
-      { name: "SMS მარკეტინგი", path: "/sms-marketing" },
-      { name: "Push Notifications", path: "/push-notifications" },
-      { name: "Mobile Screens", path: "/mobile-screens" },
-      { name: "მომხმარებლის შეფასებები", path: "/reviews" },
-    ],
-  },
-  {
-    icon: <TableIcon />,
-    name: "ანალიტიკა & მოვლენები",
-    subItems: [
-      { name: "კატეგორიებზე დაჭერები", path: "/category-clicks" },
-      { name: "დაშლილების მოვლენები", path: "/dismantler-events" },
-    ],
-  },
-  {
-    icon: <ChatIcon />,
-    name: "ოპერაციები",
-    subItems: [
-      { name: "მოთხოვნები", path: "/requests" },
-      { name: "საპორტის ჩატი", path: "/support-chat" },
-      { name: "ბაგები", path: "/bugs" },
-      { name: "ჯანმრთელობა", path: "/health" },
-    ],
-  },
-];
-
-const othersItems: NavItem[] = [];
+/** Animates between 0 and the content's natural height, nested groups included. */
+function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+      }`}
+      aria-hidden={!open}
+      inert={!open}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
 
 const AppSidebar: React.FC = () => {
-  const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const { isExpanded, isMobileOpen, isHovered, setIsHovered, closeMobileSidebar } = useSidebar();
   const pathname = usePathname();
+  const [search, setSearch] = useState("");
+  const [openOverrides, setOpenOverrides] = useState<Record<string, boolean>>({});
 
-  const renderMenuItems = (
-    navItems: NavItem[],
-    menuType: "main" | "others"
-  ) => (
-    <ul className="flex flex-col gap-0.5">
-      {navItems.map((nav, index) => (
-        <li key={nav.name}>
-          {nav.subItems ? (
-            <button
-              onClick={() => handleSubmenuToggle(index, menuType)}
-              className={`menu-item group  ${
-                effectiveOpenSubmenu?.type === menuType && effectiveOpenSubmenu?.index === index
-                  ? "menu-item-active"
-                  : "menu-item-inactive"
-              } cursor-pointer ${
-                !isExpanded && !isHovered
-                  ? "lg:justify-center"
-                  : "lg:justify-start"
-              }`}
-            >
-              <span
-                className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:shrink-0 [&>svg]:scale-75 ${
-                  effectiveOpenSubmenu?.type === menuType && effectiveOpenSubmenu?.index === index
-                    ? "menu-item-icon-active"
-                    : "menu-item-icon-inactive"
-                }`}
-              >
-                {nav.icon}
-              </span>
-              {(isExpanded || isHovered || isMobileOpen) && (
-                <span className={`menu-item-text`}>{nav.name}</span>
-              )}
-              {(isExpanded || isHovered || isMobileOpen) && (
-                <ChevronDownIcon
-                  className={`ml-auto size-4 shrink-0 text-[#62636d] transition-transform duration-200  ${
-                    effectiveOpenSubmenu?.type === menuType &&
-                    effectiveOpenSubmenu?.index === index
-                      ? "rotate-180"
-                      : ""
-                  }`}
-                />
-              )}
-            </button>
-          ) : (
-            nav.path && (
-              <Link
-                href={nav.path}
-                className={`menu-item group ${
-                  isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
-                }`}
-              >
-                <span
-                  className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:shrink-0 [&>svg]:scale-75 ${
-                    isActive(nav.path)
-                      ? "menu-item-icon-active"
-                      : "menu-item-icon-inactive"
-                  }`}
-                >
-                  {nav.icon}
-                </span>
-                {(isExpanded || isHovered || isMobileOpen) && (
-                  <span className={`menu-item-text`}>{nav.name}</span>
-                )}
-              </Link>
-            )
-          )}
-          {nav.subItems && (isExpanded || isHovered || isMobileOpen) && (
-            <div
-              ref={(el) => {
-                subMenuRefs.current[`${menuType}-${index}`] = el;
-              }}
-              className="overflow-hidden transition-all duration-300"
-              style={{
-                height:
-                  effectiveOpenSubmenu?.type === menuType && effectiveOpenSubmenu?.index === index
-                    ? `${subMenuHeight[`${menuType}-${index}`]}px`
-                    : "0px",
-              }}
-            >
-              <ul className="mt-0.5 space-y-0.5 ml-7">
-                {nav.subItems.map((subItem) => (
-                  <li key={subItem.name}>
-                    <Link
-                      href={subItem.path}
-                      className={`menu-dropdown-item ${
-                        isActive(subItem.path)
-                          ? "menu-dropdown-item-active"
-                          : "menu-dropdown-item-inactive"
-                      }`}
-                    >
-                      {subItem.name}
-                      <span className="flex items-center gap-1 ml-auto">
-                        {subItem.new && (
-                          <span
-                            className={`ml-auto ${
-                              isActive(subItem.path)
-                                ? "menu-dropdown-badge-active"
-                                : "menu-dropdown-badge-inactive"
-                            } menu-dropdown-badge `}
-                          >
-                            new
-                          </span>
-                        )}
-                        {subItem.pro && (
-                          <span
-                            className={`ml-auto ${
-                              isActive(subItem.path)
-                                ? "menu-dropdown-badge-active"
-                                : "menu-dropdown-badge-inactive"
-                            } menu-dropdown-badge `}
-                          >
-                            pro
-                          </span>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  const showText = isExpanded || isHovered || isMobileOpen;
+  const activePath = activeLinkPath(pathname, new URLSearchParams(search));
 
-  const [openSubmenu, setOpenSubmenu] = useState<{
-    type: "main" | "others";
-    index: number;
-  } | null>(null);
-  const [subMenuHeight, setSubMenuHeight] = useState<Record<string, number>>(
-    {}
-  );
-  const subMenuRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  // const isActive = (path: string) => path === pathname;
-  const isActive = (path: string) => path === pathname;
-
-  const matchedSubmenu = (() => {
-    let found: { type: "main" | "others"; index: number } | null = null;
-    (["main", "others"] as const).forEach((menuType) => {
-      const items = menuType === "main" ? navItems : othersItems;
-      items.forEach((nav, index) => {
-        if (!nav.subItems) return;
-        nav.subItems.forEach((subItem) => {
-          if (isActive(subItem.path)) {
-            found = { type: menuType, index };
-          }
-        });
-      });
-    });
-    return found;
-  })();
-
-  const effectiveOpenSubmenu = openSubmenu ?? matchedSubmenu;
-
+  // A new page opens the groups that hold it and closes the mobile drawer.
   useEffect(() => {
-    // Set the height of the submenu items when the submenu is opened
-    if (effectiveOpenSubmenu !== null) {
-      const key = `${effectiveOpenSubmenu.type}-${effectiveOpenSubmenu.index}`;
-      if (subMenuRefs.current[key]) {
-        const height = subMenuRefs.current[key]?.scrollHeight || 0;
-        setSubMenuHeight((prevHeights) => {
-          if (prevHeights[key] === height) return prevHeights;
-          return { ...prevHeights, [key]: height };
+    setOpenOverrides({});
+    closeMobileSidebar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, search]);
+
+  const isOpen = (key: string, node: NavNode) =>
+    openOverrides[key] ?? containsPath(node, activePath);
+
+  const toggle = (key: string, node: NavNode, topLevel: boolean) => {
+    const next = !isOpen(key, node);
+    setOpenOverrides((prev) => {
+      const updated = { ...prev, [key]: next };
+      // Top-level sections behave as an accordion: opening one closes the others.
+      if (topLevel && next) {
+        navigation.forEach((section) => {
+          if (isGroup(section) && section.name !== key) updated[section.name] = false;
         });
       }
-    }
-  }, [effectiveOpenSubmenu?.type, effectiveOpenSubmenu?.index]);
-
-  const handleSubmenuToggle = (index: number, menuType: "main" | "others") => {
-    setOpenSubmenu((prevOpenSubmenu) => {
-      if (
-        prevOpenSubmenu &&
-        prevOpenSubmenu.type === menuType &&
-        prevOpenSubmenu.index === index
-      ) {
-        return null;
-      }
-      return { type: menuType, index };
+      return updated;
     });
   };
+
+  const renderChildren = (nodes: NavNode[], parentKey: string) => (
+    <ul className="mt-0.5 ml-7 space-y-0.5">
+      {nodes.map((node) => {
+        const key = `${parentKey}/${node.name}`;
+        if (isGroup(node)) {
+          const open = isOpen(key, node);
+          return (
+            <li key={key}>
+              <button
+                type="button"
+                onClick={() => toggle(key, node, false)}
+                aria-expanded={open}
+                className={`menu-dropdown-item w-full cursor-pointer ${
+                  containsPath(node, activePath) && !open
+                    ? "menu-dropdown-item-active"
+                    : "menu-dropdown-item-inactive"
+                }`}
+              >
+                {node.name}
+                <ChevronDownIcon
+                  className={`ml-auto size-3.5 shrink-0 text-[#62636d] transition-transform duration-200 ${
+                    open ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              <Collapse open={open}>
+                <div className="-ml-3">{renderChildren(node.children, key)}</div>
+              </Collapse>
+            </li>
+          );
+        }
+        return (
+          <li key={key}>
+            <Link
+              href={node.path}
+              className={`menu-dropdown-item ${
+                node.path === activePath ? "menu-dropdown-item-active" : "menu-dropdown-item-inactive"
+              }`}
+            >
+              {node.name}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <aside
       className={`fixed left-0 top-0 z-50 flex h-dvh flex-col overflow-hidden border border-[#e7e7eb] bg-[#fbfbfc] px-3 text-[#101115] transition-all duration-300 ease-in-out lg:left-2.5 lg:top-2.5 lg:h-[calc(100dvh-20px)] lg:rounded-2xl dark:border-gray-800 dark:bg-gray-900 dark:text-white
-        ${isExpanded || isHovered || isMobileOpen ? "w-[248px]" : "w-[68px]"}
+        ${showText ? "w-[248px]" : "w-[68px]"}
         ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0`}
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div
-        className={`px-2 pt-5 pb-4 flex ${
-          !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
-        }`}
-      >
+      <Suspense fallback={null}>
+        <SearchReader onChange={setSearch} />
+      </Suspense>
+      <div className={`px-2 pt-5 pb-4 flex ${showText ? "justify-start" : "lg:justify-center"}`}>
         <Link href="/" className="text-xl font-semibold tracking-wide text-gray-900 dark:text-white">
-          {isExpanded || isHovered || isMobileOpen ? "MARTE" : "M"}
+          {showText ? "MARTE" : "M"}
         </Link>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 no-scrollbar">
         <nav>
-          <div className="flex flex-col gap-4">
-            <div>
-              {renderMenuItems(navItems, "main")}
-            </div>
-          </div>
+          <ul className="flex flex-col gap-0.5">
+            {navigation.map((section) => {
+              const key = section.name;
+              const holdsActive = isGroup(section)
+                ? containsPath(section, activePath)
+                : section.path === activePath;
+              const open = isGroup(section) && isOpen(key, section);
+              const highlighted = isGroup(section) ? open || (holdsActive && !showText) : holdsActive;
+              const itemClass = `menu-item group cursor-pointer ${
+                highlighted ? "menu-item-active" : "menu-item-inactive"
+              } ${showText ? "lg:justify-start" : "lg:justify-center"}`;
+              const icon = (
+                <span
+                  className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:shrink-0 [&>svg]:scale-75 ${
+                    highlighted || holdsActive ? "menu-item-icon-active" : "menu-item-icon-inactive"
+                  }`}
+                >
+                  {section.icon}
+                </span>
+              );
+
+              if (!isGroup(section)) {
+                return (
+                  <li key={key}>
+                    <Link href={section.path} className={itemClass} title={showText ? undefined : section.name}>
+                      {icon}
+                      {showText && <span className="menu-item-text">{section.name}</span>}
+                    </Link>
+                  </li>
+                );
+              }
+
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(key, section, true)}
+                    aria-expanded={open}
+                    className={itemClass}
+                    title={showText ? undefined : section.name}
+                  >
+                    {icon}
+                    {showText && <span className="menu-item-text">{section.name}</span>}
+                    {showText && (
+                      <ChevronDownIcon
+                        className={`ml-auto size-4 shrink-0 text-[#62636d] transition-transform duration-200 ${
+                          open ? "rotate-180" : ""
+                        }`}
+                      />
+                    )}
+                  </button>
+                  {showText && (
+                    <Collapse open={open}>{renderChildren(section.children, key)}</Collapse>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </nav>
       </div>
     </aside>

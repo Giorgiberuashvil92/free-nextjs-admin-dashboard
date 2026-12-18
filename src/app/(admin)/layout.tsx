@@ -2,6 +2,7 @@
 
 import { useSidebar } from "@/context/SidebarContext";
 import AppHeader from "@/layout/AppHeader";
+import AnalyticsTabs from "@/layout/AnalyticsTabs";
 import AppSidebar from "@/layout/AppSidebar";
 import Backdrop from "@/layout/Backdrop";
 import React from "react";
@@ -34,6 +35,7 @@ export default function AdminLayout({
         {/* Page Content */}
         <main className="p-2.5">
           <div className="min-h-[calc(100dvh-76px)] rounded-2xl border border-[#e7e7eb] bg-white p-4 md:p-6 dark:border-gray-800 dark:bg-gray-900">
+            <AnalyticsTabs />
             {children}
           </div>
         </main>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Badge, Button, Drawer, PageHeader, Table, input, panel } from "@/components/panel/ui";
 
 type Status = "pending_payment" | "paid" | "processing" | "shipped" | "delivered";
@@ -41,8 +42,22 @@ function formatDate(value?: string) {
 }
 
 export default function ObdOrdersPage() {
+  return (
+    <Suspense>
+      <ObdOrders />
+    </Suspense>
+  );
+}
+
+/** The status filter lives in the URL (?status=…), so the menu can link to "OBD მოთხოვნა". */
+function ObdOrders() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const requested = useSearchParams().get("status");
+  const filter: "all" | Status = requested && requested in labels ? (requested as Status) : "all";
+  const setFilter = (status: "all" | Status) =>
+    router.replace(status === "all" ? pathname : `${pathname}?status=${status}`, { scroll: false });
   const [orders, setOrders] = useState<Order[]>([]);
-  const [filter, setFilter] = useState<"all" | Status>("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
