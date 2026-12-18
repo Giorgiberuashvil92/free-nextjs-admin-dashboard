@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Badge, Button, input, PageHeader, panel, Stats, Table } from "@/components/panel/ui";
 
 type CarRental = {
   _id?: string;
@@ -133,184 +134,64 @@ export default function CarRentalsPage() {
   }, [items]);
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold">🚗 Car Rentals</h1>
-          <span className="text-sm px-2 py-1 rounded-full bg-gray-100 text-gray-700">
-            {loading ? "Loading…" : `${filtered.length} results`}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search brand, model, location…"
-            className="border rounded-md px-3 py-2 text-base w-96 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          <Link 
-            href="/car-rentals/new"
-            className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors"
-          >
-            + Add New Car
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="გაქირავება" description="მანქანები, რომლებიც აპში ქირავდება">
+        <Link href="/car-rentals/new" className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">+ მანქანის დამატება</Link>
+      </PageHeader>
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <div className="bg-white border rounded-lg p-4">
-          <div className="text-sm text-gray-500">Total Cars</div>
-          <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-        </div>
-        <div className="bg-white border rounded-lg p-4">
-          <div className="text-sm text-gray-500">Available</div>
-          <div className="text-2xl font-bold text-green-600">{stats.available}</div>
-        </div>
-        <div className="bg-white border rounded-lg p-4">
-          <div className="text-sm text-gray-500">Total Bookings</div>
-          <div className="text-2xl font-bold text-blue-600">{stats.totalBookings}</div>
-        </div>
-        <div className="bg-white border rounded-lg p-4">
-          <div className="text-sm text-gray-500">Avg Price/Day</div>
-          <div className="text-2xl font-bold text-purple-600">{stats.avgPrice}₾</div>
-        </div>
-      </div>
+      <Stats
+        items={[
+          { label: "მანქანა", value: stats.total, note: `თავისუფალი ${stats.available}` },
+          { label: "ჯავშანი", value: stats.totalBookings },
+          { label: "საშუალო ფასი დღეში", value: `${stats.avgPrice} ₾` },
+          { label: "ნახვა", value: items.reduce((sum, c) => sum + (c.views || 0), 0) },
+        ]}
+      />
 
-      {/* Category Filters */}
-      <div className="flex gap-2 mb-6">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setCategoryFilter(cat)}
-            className={`px-4 py-2 rounded-md transition-colors ${
-              categoryFilter === cat
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {cat === "all" ? "All" : cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Cars Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {loading ? (
-          <div className="col-span-full text-center text-gray-500 py-10">Loading…</div>
-        ) : filtered.length === 0 ? (
-          <div className="col-span-full text-center text-gray-500 py-10">No cars found</div>
-        ) : (
-          filtered.map((car) => {
-            const img = car.images?.[0];
-            const stars = Math.round(Number(car.rating || 0));
+      <div className={panel}>
+        <div className="flex flex-wrap items-center gap-3 p-4">
+          <input aria-label="ძებნა" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ბრენდი, მოდელი, ქალაქი" className={`${input} min-w-64 flex-1`} />
+          {categories.map((cat) => (
+            <Button key={cat} small variant={categoryFilter === cat ? "primary" : "secondary"} onClick={() => setCategoryFilter(cat)}>
+              {cat === "all" ? "ყველა" : cat}
+            </Button>
+          ))}
+        </div>
+        <Table head={["მანქანა", "კატეგორია", "მდებარეობა", "ფასი დღეში", "ჯავშანი", "სტატუსი", ""]} empty={loading ? "იტვირთება..." : !filtered.length ? "მანქანები ვერ მოიძებნა" : undefined}>
+          {filtered.map((car) => {
             const carId = car._id || car.id;
-            
             return (
-              <div 
-                key={carId} 
-                className="border rounded-xl overflow-hidden bg-white shadow-sm hover:shadow-md transition-shadow"
-              >
-                {img ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img} alt="cover" className="w-full h-40 object-cover" />
-                ) : (
-                  <div className="w-full h-40 bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white text-4xl font-bold">
-                    {car.brand?.charAt(0)}{car.model?.charAt(0)}
-                  </div>
-                )}
-                
-                <div className="p-4">
-                  {/* Title & Category */}
-                  <div className="flex items-start justify-between mb-2">
+              <tr key={carId}>
+                <td>
+                  <div className="flex items-center gap-3">
+                    {car.images?.[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={car.images[0]} alt="" className="h-12 w-16 rounded-lg object-cover" />
+                    ) : (
+                      <div className="h-12 w-16 rounded-lg bg-gray-100 dark:bg-white/10" />
+                    )}
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">
-                        {car.brand} {car.model}
-                      </h3>
-                      <p className="text-sm text-gray-500">{car.year}</p>
-                    </div>
-                    <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-                      {car.category}
-                    </span>
-                  </div>
-
-                  {/* Specs */}
-                  <div className="flex items-center gap-4 mb-3 text-sm text-gray-600">
-                    <div className="flex items-center gap-1">
-                      <span>⚙️</span>
-                      <span>{car.transmission}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span>⛽</span>
-                      <span>{car.fuelType}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span>👥</span>
-                      <span>{car.seats}</span>
+                      <div className="font-medium">{car.brand} {car.model}</div>
+                      <div className="text-xs text-gray-500">{[car.year, car.transmission, car.fuelType].filter(Boolean).join(", ")}</div>
                     </div>
                   </div>
-
-                  {/* Location & Rating */}
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm text-gray-600">📍 {car.location}</span>
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <span key={i} className={i < stars ? "text-yellow-400" : "text-gray-300"}>
-                          ★
-                        </span>
-                      ))}
-                      <span className="text-sm text-gray-600 ml-1">({car.reviews || 0})</span>
-                    </div>
+                </td>
+                <td>{car.category || "—"}</td>
+                <td>{car.location || "—"}</td>
+                <td className="tabular-nums">{car.pricePerDay} ₾</td>
+                <td className="tabular-nums">{car.totalBookings || 0}</td>
+                <td><Badge tone={car.available ? "green" : "red"}>{car.available ? "თავისუფალი" : "დაკავებული"}</Badge></td>
+                <td>
+                  <div className="flex justify-end gap-2 whitespace-nowrap">
+                    <Link href={`/car-rentals/${carId}`} className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-medium dark:border-gray-700">რედაქტირება</Link>
+                    <Button small variant="danger" onClick={() => carId && handleDelete(carId)}>წაშლა</Button>
                   </div>
-
-                  {/* Price & Stats */}
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <span className="text-2xl font-bold text-gray-900">{car.pricePerDay}₾</span>
-                      <span className="text-sm text-gray-500">/day</span>
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {car.totalBookings || 0} bookings
-                    </div>
-                  </div>
-
-                  {/* Status Badge */}
-                  <div className="mb-3">
-                    <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${
-                      car.available 
-                        ? 'bg-green-100 text-green-700' 
-                        : 'bg-red-100 text-red-700'
-                    }`}>
-                      {car.available ? '✓ Available' : '✗ Unavailable'}
-                    </span>
-                    <span className="ml-2 text-xs text-gray-500">
-                      {car.views || 0} views
-                    </span>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex gap-2">
-                    <Link
-                      href={`/car-rentals/${carId}`}
-                      className="flex-1 bg-blue-600 text-white text-center py-2 rounded-md hover:bg-blue-700 transition-colors"
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      onClick={() => carId && handleDelete(carId)}
-                      className="flex-1 bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition-colors"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
+                </td>
+              </tr>
             );
-          })
-        )}
+          })}
+        </Table>
       </div>
     </div>
   );
 }
-
