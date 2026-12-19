@@ -41,6 +41,7 @@ export const navigation: NavSection[] = [
     path: "/analytics",
     alsoActiveOn: analyticsTabs.map((tab) => tab.path),
   },
+  { icon: <GridIcon />, name: "კატეგორიების ანალიტიკა", path: "/marketplace-analytics" },
   {
     icon: <UserCircleIcon />,
     name: "მომხმარებლები",

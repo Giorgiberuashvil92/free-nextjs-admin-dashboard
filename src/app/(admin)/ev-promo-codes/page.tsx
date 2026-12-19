@@ -6,6 +6,7 @@ import {
   unwrapList,
   type EvPromoRequestRow,
 } from "@/components/ev-charging/evChargingTypes";
+import PromoStock from "@/components/ev-charging/PromoStock";
 
 export default function EvPromoCodesPage() {
   const [promoRequests, setPromoRequests] = useState<EvPromoRequestRow[]>([]);
@@ -75,8 +76,8 @@ export default function EvPromoCodesPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">EV პრომო კოდები</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-2xl">
-            Premium მომხმარებლები EV დამტენის გვერდზე «პრომო კოდის გენერირება»-ს რომ დააჭერენ, მოთხოვნა აქ გამოჩნდება.
-            ჩაწერე კოდი და დააჭირე «მინიჭება» — აპში user-ს გამოუჩნდება კოდი.
+            Premium მომხმარებელი «პრომო კოდის გენერირება»-ს რომ დააჭერს, მარაგიდან კოდს მაშინვე იღებს.
+            «მოლოდინში» რჩება მხოლოდ მაშინ, როცა მარაგი ამოიწურა ან პრემიუმი არ აქვს — მას ხელით მიანიჭებ.
           </p>
         </div>
         <button
@@ -94,6 +95,8 @@ export default function EvPromoCodesPage() {
         <StatCard label="მოლოდინში" value={String(stats.pending)} highlight="amber" />
         <StatCard label="მინიჭებული" value={String(stats.assigned)} highlight="green" />
       </div>
+
+      <PromoStock />
 
       {err ? <Alert tone="error">{err}</Alert> : null}
       {ok ? <Alert tone="ok">{ok}</Alert> : null}

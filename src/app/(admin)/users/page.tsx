@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useLayoutEffect, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
 import { apiGetJson, apiPatch, apiPost } from "@/lib/api";
 
 type DeviceTokenSummary = {
@@ -108,20 +108,32 @@ export default function UsersPage() {
       ? '/api/proxy'
       : (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://marte-backend-production-90ea2225.up.railway.app');
 
+  /** აკრეფისას ყოველ ასოზე არ ვეძებთ */
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(q.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [q]);
+  /** ძველი მოთხოვნის დაგვიანებულმა პასუხმა ახალი რომ არ გადაფაროს */
+  const latestLoad = useRef(0);
+
   const load = useCallback(async () => {
+    const requestNo = ++latestLoad.current;
     setLoading(true); setErr("");
     try {
       const params = new URLSearchParams();
-      if (q.trim()) {
-        params.set("q", q.trim());
+      if (search) {
+        params.set("q", search);
         params.set("searchBy", "all");
       }
       if (role) params.set("role", role);
       if (active) params.set("active", active);
-      params.set("euroins", String(userTab === "euroins"));
+      // ძებნისას "ჩვეულებრივი" ტაბი ევროინსის იუზერებსაც მოიცავს
+      if (!search || userTab === "euroins") params.set("euroins", String(userTab === "euroins"));
       params.set("limit", String(limit));
       params.set("offset", String(offset));
       const res = await apiGetJson<{ success: boolean; data: UserRow[]; total: number; limit: number; offset: number }>(`/users?${params.toString()}`);
+      if (requestNo !== latestLoad.current) return;
       // Map profileImage to avatar if avatar doesn't exist
       const mappedData = (res.data ?? []).map(user => {
         // Get the image URL - prefer profileImage over avatar
@@ -251,12 +263,13 @@ export default function UsersPage() {
       }
     } catch (e: unknown) {
       const message = e && typeof e === "object" && "message" in e ? String((e as { message?: unknown }).message) : "Request failed";
+      if (requestNo !== latestLoad.current) return;
       setErr(message || "Failed to load");
       setRows([]); setTotal(0);
     } finally {
-      setLoading(false);
+      if (requestNo === latestLoad.current) setLoading(false);
     }
-  }, [q, role, active, userTab, limit, offset]);
+  }, [search, role, active, userTab, limit, offset]);
 
   const handleDelete = async (userId: string, userName: string) => {
     if (!confirm(`ნამდვილად გსურთ ${userName || userId} user-ის წაშლა?`)) {
@@ -977,14 +990,14 @@ export default function UsersPage() {
       <div className="flex items-end gap-3 flex-wrap">
         <div>
           <div className="text-sm text-gray-600">Search</div>
-          <input className="border rounded px-3 py-2 w-64" placeholder="სახელი, ტელეფონი, ელფოსტა ან User ID" value={q} onChange={(e) => {
+          <input className="border rounded px-3 py-2 w-64" placeholder="სახელი, ტელეფონი, პირადი ნომერი, ელფოსტა, ID" value={q} onChange={(e) => {
             setQ(e.target.value);
             setOffset(0);
           }} />
         </div>
         <div>
           <div className="text-sm text-gray-600">Role</div>
-          <select className="border rounded px-3 py-2" value={role} onChange={(e)=>setRole(e.target.value)}>
+          <select className="border rounded px-3 py-2" value={role} onChange={(e)=>{ setRole(e.target.value); setOffset(0); }}>
             <option value="">All</option>
             <option value="customer">customer</option>
             <option value="owner">owner</option>
@@ -996,7 +1009,7 @@ export default function UsersPage() {
         </div>
         <div>
           <div className="text-sm text-gray-600">Active</div>
-          <select className="border rounded px-3 py-2" value={active} onChange={(e)=>setActive(e.target.value)}>
+          <select className="border rounded px-3 py-2" value={active} onChange={(e)=>{ setActive(e.target.value); setOffset(0); }}>
             <option value="">All</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
