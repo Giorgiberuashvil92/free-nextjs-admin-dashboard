@@ -9,6 +9,7 @@ import {
   buildRows, daysUntil, downloadCsv, loadHistory, loadPeople, loadSubscriptions, monthly, paid, rejectReason,
   type Payment, type Person, type Row, type Subscription,
 } from '@/components/subscriptions/data';
+import { NO_FILTERS, applyFilters, duplicateUsers, tariffOf, type Filters } from '@/components/subscriptions/filters';
 
 const MONTHS = ['იანვარს', 'თებერვალს', 'მარტს', 'აპრილს', 'მაისს', 'ივნისს', 'ივლისს', 'აგვისტოს', 'სექტემბერს', 'ოქტომბერს', 'ნოემბერს', 'დეკემბერს'];
 const FROM = ['იანვრიდან', 'თებერვლიდან', 'მარტიდან', 'აპრილიდან', 'მაისიდან', 'ივნისიდან', 'ივლისიდან', 'აგვისტოდან', 'სექტემბრიდან', 'ოქტომბრიდან', 'ნოემბრიდან', 'დეკემბრიდან'];
@@ -24,7 +25,9 @@ const sinceDay = (date: string) => {
 };
 const statusName: Record<string, string> = { cancelled: 'გაუქმებული', expired: 'ვადაგასული', pending: 'მოლოდინში' };
 
-const addedAt = (r: Row) => new Date(r.createdAt || r.startDate || 0).getTime() || 0;
+/** BOG answers in English; unknown reasons are shown as they are. */
+const reasonName = (reason: string) =>
+  /insufficient funds/i.test(reason) ? 'ანგარიშზე თანხა არ არის' : /limited/i.test(reason) ? 'ბარათი შეზღუდულია' : /expired/i.test(reason) ? 'ბარათს ვადა გაუვიდა' : reason;
 
 /** The one thing worth knowing about a subscription, as a sentence. */
 function whatNext(r: Row) {
@@ -59,6 +62,7 @@ export default function SubscriptionsPage() {
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [openId, setOpenId] = useState('');
   const [tab, setTab] = useState<Tab>('all');
   const [charging, setCharging] = useState(false);
@@ -104,11 +108,16 @@ export default function SubscriptionsPage() {
   const named = rows.map((r) => ({ ...r, person: people[r.userId] }));
   const term = query.trim().toLowerCase();
   const current = tabs.find((t) => t.key === tab)!;
-  const matches = named
+  const searched = named
     .filter((r) => current.has(r))
-    .filter((r) => !term || `${r.person?.name} ${r.person?.phone?.replace(/\s/g, '')} ${r.person?.phone} ${r.userId} ${r.planName} ${r.orderId || ''}`.toLowerCase().includes(term))
-    // Newest subscription on top, in every tab.
-    .sort((a, b) => addedAt(b) - addedAt(a));
+    .filter((r) => !term || `${r.person?.name} ${r.person?.phone?.replace(/\s/g, '')} ${r.person?.phone} ${r.userId} ${r.planName} ${r.orderId || ''}`.toLowerCase().includes(term));
+  const twice = duplicateUsers(rows);
+  const matches = applyFilters(searched, filters, twice);
+  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const filtered = !!(filters.added || filters.next || filters.reason || filters.tariff || filters.failures || filters.duplicates);
+  const unique = (values: string[]) => Array.from(new Set(values)).sort();
+  const reasons = unique(rows.flatMap((r) => (r.rejected[0] ? [rejectReason(r.rejected[0])] : [])));
+  const tariffs = unique(rows.map(tariffOf));
   const open = named.find((r) => r._id === openId);
 
   const count = (key: Tab) => rows.filter(tabs.find((t) => t.key === key)!.has).length;
@@ -123,7 +132,7 @@ export default function SubscriptionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="გამოწერები" description="ვინ იხდის, ვის აქვს საჩუქრად და ვის ვერ ეჭრება">
-        <Button onClick={() => downloadCsv(named)} disabled={!rows.length}>CSV</Button>
+        <Button onClick={() => downloadCsv(matches)} disabled={!matches.length}>CSV ({matches.length})</Button>
         <Button onClick={load} disabled={loading}>განახლება</Button>
         <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
       </PageHeader>
@@ -150,7 +159,56 @@ export default function SubscriptionsPage() {
       />
 
       <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
-      <input className={`${input} w-full sm:w-96`} placeholder="ძებნა: სახელი, ნომერი, პაკეტი" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <input className={`${input} w-full sm:w-96`} placeholder="ძებნა: სახელი, ნომერი, პაკეტი" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select className={input} aria-label="დამატების თარიღი" value={filters.added} onChange={(e) => set({ added: e.target.value as Filters['added'] })}>
+          <option value="">დამატებული: ნებისმიერ დროს</option>
+          <option value="today">დამატებული დღეს</option>
+          <option value="7">ბოლო 7 დღეში</option>
+          <option value="30">ბოლო 30 დღეში</option>
+          <option value="range">შუალედი…</option>
+        </select>
+        {filters.added === 'range' && (
+          <>
+            <input type="date" className={input} aria-label="თარიღიდან" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
+            <input type="date" className={input} aria-label="თარიღამდე" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
+          </>
+        )}
+        <select className={input} aria-label="შემდეგი ჩამოჭრა" value={filters.next} onChange={(e) => set({ next: e.target.value as Filters['next'] })}>
+          <option value="">შემდეგი ჩამოჭრა: ყველა</option>
+          <option value="today">ჩამოჭრა დღეს</option>
+          <option value="tomorrow">ჩამოჭრა ხვალ</option>
+          <option value="week">ჩამოჭრა 7 დღეში</option>
+          <option value="overdue">ვადაგადაცილებული</option>
+        </select>
+        <select className={input} aria-label="ვერ ჩამოჭრის მიზეზი" value={filters.reason} onChange={(e) => set({ reason: e.target.value })}>
+          <option value="">ჩამოჭრის შეცდომა: ყველა</option>
+          {reasons.map((v) => <option key={v} value={v}>{reasonName(v)}</option>)}
+        </select>
+        <select className={input} aria-label="რამდენჯერ ვერ ჩამოეჭრა" value={filters.failures} onChange={(e) => set({ failures: e.target.value as Filters['failures'] })}>
+          <option value="">ცდები: ყველა</option>
+          <option value="1">ვერ ჩამოეჭრა 1-ხელ</option>
+          <option value="2-3">ვერ ჩამოეჭრა 2–3-ჯერ</option>
+          <option value="4+">ვერ ჩამოეჭრა 4+ ჯერ</option>
+        </select>
+        <select className={input} aria-label="ტარიფი" value={filters.tariff} onChange={(e) => set({ tariff: e.target.value })}>
+          <option value="">ტარიფი: ყველა</option>
+          {tariffs.map((v) => <option key={v} value={v}>{v}</option>)}
+        </select>
+        <select className={input} aria-label="დალაგება" value={filters.sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}>
+          <option value="added">ახლები ზემოთ</option>
+          <option value="next">უახლოესი ჩამოჭრა ზემოთ</option>
+          <option value="total">მეტი გადახდილი ზემოთ</option>
+        </select>
+        <label className="flex min-h-10 items-center gap-2 text-sm dark:text-white">
+          <input type="checkbox" checked={filters.duplicates} onChange={(e) => set({ duplicates: e.target.checked })} />
+          ორმაგი გამოწერა ({twice.size})
+        </label>
+        {(filtered || query) && <Button onClick={() => { setFilters((f) => ({ ...NO_FILTERS, sort: f.sort })); setQuery(''); }}>გასუფთავება</Button>}
+      </div>
+      {(filtered || term) && (
+        <p className="text-sm text-gray-500">ნაპოვნია {matches.length} · ტარიფების ჯამი {gel(matches.reduce((s, r) => s + (Number(r.planPrice) || 0), 0))}</p>
+      )}
 
       {loading && !rows.length && <p className="text-sm text-gray-500">იტვირთება…</p>}
       {!loading && !error && !matches.length && <p className="py-8 text-center text-sm text-gray-500">გამოწერები არ მოიძებნა</p>}
