@@ -24,6 +24,8 @@ const sinceDay = (date: string) => {
 };
 const statusName: Record<string, string> = { cancelled: 'გაუქმებული', expired: 'ვადაგასული', pending: 'მოლოდინში' };
 
+const addedAt = (r: Row) => new Date(r.createdAt || r.startDate || 0).getTime() || 0;
+
 /** The one thing worth knowing about a subscription, as a sentence. */
 function whatNext(r: Row) {
   if (r.kind !== 'paid') {
@@ -49,7 +51,6 @@ const tabs: { key: Tab; label: string; has: (r: Row) => boolean }[] = [
   { key: 'gift', label: 'ნაჩუქარი', has: (r) => r.kind === 'gift' && r.group !== 'ended' },
   { key: 'ended', label: 'დასრულებული', has: (r) => r.group === 'ended' },
 ];
-const rank = (r: Row) => (r.group === 'problem' ? 0 : r.group === 'ended' ? 4 : { paid: 1, euroins: 2, gift: 3 }[r.kind]);
 
 export default function SubscriptionsPage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -106,8 +107,8 @@ export default function SubscriptionsPage() {
   const matches = named
     .filter((r) => current.has(r))
     .filter((r) => !term || `${r.person?.name} ${r.person?.phone?.replace(/\s/g, '')} ${r.person?.phone} ${r.userId} ${r.planName} ${r.orderId || ''}`.toLowerCase().includes(term))
-    // Failing first, then paying, gifts and finished; inside each, the next charge on top.
-    .sort((a, b) => rank(a) - rank(b) || String(a.nextBillingDate || '9').localeCompare(String(b.nextBillingDate || '9')));
+    // Newest subscription on top, in every tab.
+    .sort((a, b) => addedAt(b) - addedAt(a));
   const open = named.find((r) => r._id === openId);
 
   const count = (key: Tab) => rows.filter(tabs.find((t) => t.key === key)!.has).length;
@@ -172,6 +173,7 @@ export default function SubscriptionsPage() {
                 <span className="w-44 shrink-0 text-right">
                   <span className="block font-medium tabular-nums">{r.kind === 'paid' ? `${gel(r.planPrice, r.currency)} ${per(r.period)}` : 'უფასო'}</span>
                   <span className="block truncate text-sm text-gray-500">{r.planName}{r.totalPaid ? `, ${gel(r.totalPaid, r.currency)}` : ''}</span>
+                  <span className="block text-xs tabular-nums text-gray-400">{formatDate(r.createdAt || r.startDate)}</span>
                 </span>
               </button>
             </li>

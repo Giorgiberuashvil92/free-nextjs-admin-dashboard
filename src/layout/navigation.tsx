@@ -83,6 +83,7 @@ export const navigation: NavSection[] = [
     name: "პროდუქტები და სერვისები",
     children: [
       { name: "OBD შეკვეთები", path: "/obd-orders" },
+      { name: "EV პრომო კოდები", path: "/ev-promo-codes" },
       {
         name: "მოთხოვნები",
         children: [
@@ -125,7 +126,6 @@ export const navigation: NavSection[] = [
         children: [
           { name: "რადარები", path: "/radars" },
           { name: "EV დამუხტვა", path: "/ev-charging" },
-          { name: "EV პრომო კოდები", path: "/ev-promo-codes" },
         ],
       },
     ],
