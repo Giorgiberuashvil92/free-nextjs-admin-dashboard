@@ -52,8 +52,14 @@ export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
+  useEffect(() => {
+    setIsExpanded(localStorage.getItem("sidebar:collapsed") !== "1");
+  }, []);
+
   const toggleSidebar = () => {
-    setIsExpanded((prev) => !prev);
+    setIsExpanded(!isExpanded);
+    setIsHovered(false);
+    localStorage.setItem("sidebar:collapsed", isExpanded ? "1" : "0");
   };
 
   const toggleMobileSidebar = () => {

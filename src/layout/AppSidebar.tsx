@@ -35,7 +35,7 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
 }
 
 const AppSidebar: React.FC = () => {
-  const { isExpanded, isMobileOpen, isHovered, setIsHovered, closeMobileSidebar } = useSidebar();
+  const { isExpanded, isMobileOpen, isHovered, setIsHovered, closeMobileSidebar, toggleSidebar } = useSidebar();
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [openOverrides, setOpenOverrides] = useState<Record<string, boolean>>({});
@@ -193,6 +193,18 @@ const AppSidebar: React.FC = () => {
           </ul>
         </nav>
       </div>
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        className={`mb-3 hidden h-10 shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-sm text-[#62636d] hover:bg-gray-100 lg:flex dark:text-gray-400 dark:hover:bg-white/5 ${showText ? "" : "justify-center"}`}
+        aria-label={isExpanded ? "მენიუს ჩაკეცვა" : "მენიუს გაშლა"}
+        title={isExpanded ? "მენიუს ჩაკეცვა" : "მენიუს გაშლა"}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+          <path d={isExpanded ? "M11 7l-5 5 5 5M18 7l-5 5 5 5" : "M13 7l5 5-5 5M6 7l5 5-5 5"} />
+        </svg>
+        {showText && <span>{isExpanded ? "ჩაკეცვა" : "გაშლა"}</span>}
+      </button>
     </aside>
   );
 };

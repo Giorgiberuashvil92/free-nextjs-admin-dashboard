@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, input, panel } from '@/components/panel/ui';
+import ChatSegments, { EMPTY_SEGMENT, isFiltered, toFilter, type Segment } from './ChatSegments';
 
 type Contact = { phone: string; userId: string; firstName?: string; lastName?: string };
 
@@ -30,6 +31,37 @@ export default function ChatBroadcast() {
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
   const stop = useRef(false);
+  const [segment, setSegment] = useState<Segment>(EMPTY_SEGMENT);
+  const [audience, setAudience] = useState<{ key: string; ids: Set<string> }>();
+  const [segmentError, setSegmentError] = useState(false);
+
+  const filtered = isFiltered(segment);
+  const segmentKey = JSON.stringify(toFilter(segment));
+  // An answer counts only for the filters it was asked with.
+  const inSegment = audience?.key === segmentKey ? audience.ids : undefined;
+  const counting = filtered && !inSegment && !segmentError;
+
+  useEffect(() => {
+    if (!filtered) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      fetch('/api/admin/support-chat/audience', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: segmentKey })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+        .then((body: { userIds: string[] }) => !stale && setAudience({ key: segmentKey, ids: new Set(body.userIds) }))
+        .catch(() => !stale && setSegmentError(true));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [segmentKey, filtered]);
+
+  // A new segment starts with nothing marked, so nobody outside it gets the message.
+  const changeSegment = (next: Segment) => {
+    setSegment(next);
+    setSegmentError(false);
+    setSelected(new Set());
+  };
 
   useEffect(() => {
     fetch('/api/proxy/users/phones', { cache: 'no-store' })
@@ -46,8 +78,9 @@ export default function ChatBroadcast() {
 
   const matching = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return term ? contacts.filter((c) => `${fullName(c)} ${c.phone}`.toLowerCase().includes(term)) : contacts;
-  }, [contacts, query]);
+    const pool = filtered ? contacts.filter((c) => inSegment?.has(c.userId)) : contacts;
+    return term ? pool.filter((c) => `${fullName(c)} ${c.phone}`.toLowerCase().includes(term)) : pool;
+  }, [contacts, query, filtered, inSegment]);
 
   const recipients = useMemo(() => contacts.filter((c) => selected.has(c.userId)), [contacts, selected]);
   const allSelected = matching.length > 0 && matching.every((c) => selected.has(c.userId));
@@ -108,6 +141,9 @@ export default function ChatBroadcast() {
   };
 
   return (
+    <div className="space-y-4">
+    <ChatSegments value={segment} onChange={changeSegment} disabled={sending} />
+    {segmentError && <Alert tone="red">სეგმენტი ვერ დაითვალა — შეცვალე ფილტრი ან განაახლე გვერდი</Alert>}
     <div className="grid gap-4 lg:h-[calc(100vh-270px)] lg:min-h-[520px] lg:grid-cols-[340px_minmax(0,1fr)]">
       <div className={`${panel} flex min-h-0 flex-col gap-2 p-3`}>
         <input className={input} placeholder="ძებნა: სახელი ან ნომერი" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -116,7 +152,7 @@ export default function ChatBroadcast() {
           ყველას მონიშვნა ({matching.length})
           <span className="ml-auto text-gray-500">მონიშნული {recipients.length}</span>
         </label>
-        {loading && <p className="text-sm text-gray-500">იტვირთება…</p>}
+        {(loading || counting) && <p className="text-sm text-gray-500">იტვირთება…</p>}
         <ul className="max-h-[360px] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
           {matching.slice(0, SHOWN).map((c) => (
             <li key={c.userId}>
@@ -166,6 +202,7 @@ export default function ChatBroadcast() {
           </Button>
         </div>
       </div>
+    </div>
     </div>
   );
 }
