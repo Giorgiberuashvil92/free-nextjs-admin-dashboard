@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { apiGetJson, API_BASE } from '@/lib/api';
+import { apiGetJson } from '@/lib/api';
 
 interface PhoneUser {
   phone: string;
@@ -178,7 +178,7 @@ export default function SMSMarketingPage() {
       //   - destination: 9-ნიშნა ტელეფონი (+995-ის გარეშე)
       //   - content: SMS შინაარსი (message ველი)
 
-      const response = await fetch(`${API_BASE}/sms/bulk-send`, {
+      const response = await fetch('/api/proxy/sms/bulk-send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),

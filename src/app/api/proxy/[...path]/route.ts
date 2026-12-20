@@ -1,4 +1,5 @@
 import { PANEL_AUTH_COOKIE } from '@/lib/panelAuthConfig';
+import { getSupportChatAgentKey } from '@/lib/supportChatMarte';
 import { verifyPanelSessionWithBackend } from '@/lib/verifyPanelSession';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -101,6 +102,11 @@ async function handleRequest(
       headers['Content-Type'] = incomingContentType;
     } else if (method !== 'GET' && method !== 'HEAD') {
       headers['Content-Type'] = incomingContentType || 'application/json';
+    }
+
+    // Sending SMS costs money, so the backend asks for the panel's key.
+    if (path.startsWith('sms/')) {
+      headers['x-support-agent-key'] = getSupportChatAgentKey();
     }
 
     const options: RequestInit = {

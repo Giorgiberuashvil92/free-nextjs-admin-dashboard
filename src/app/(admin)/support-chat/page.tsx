@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, PageHeader, Tabs, input, panel } from '@/components/panel/ui';
 import CustomerCard from '@/components/support/CustomerCard';
+import ChatBroadcast from '@/components/support/ChatBroadcast';
 
 type Thread = {
   userId: string;
@@ -71,6 +72,9 @@ export default function SupportChatAdminPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [mode, setMode] = useState<'chats' | 'all'>('chats');
+  const [showList, setShowList] = useState(true);
+  const [showInfo, setShowInfo] = useState(true);
   const selectedRef = useRef('');
   const newest = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -158,8 +162,42 @@ export default function SupportChatAdminPage() {
       <PageHeader title="საპორტის ჩატი" description="ახალი მესიჯები თავისით ჩნდება" />
       {error && <Alert>{error}</Alert>}
 
-      <div className="grid gap-4 lg:h-[calc(100vh-220px)] lg:min-h-[480px] lg:grid-cols-[300px_minmax(0,1fr)_260px]">
-        <div className={`${panel} flex min-h-0 flex-col gap-2 p-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs
+          value={mode}
+          onChange={setMode}
+          items={[
+            { key: 'chats', label: 'ჩატები' },
+            { key: 'all', label: 'ყველასთან მიწერა' },
+          ]}
+        />
+        {mode === 'chats' && (
+          <div className="hidden gap-2 lg:flex">
+            <Button small aria-pressed={showList} onClick={() => setShowList((v) => !v)}>
+              {showList ? '⇤ საუბრების დაკეცვა' : '⇥ საუბრების გახსნა'}
+            </Button>
+            <Button small aria-pressed={showInfo} onClick={() => setShowInfo((v) => !v)}>
+              {showInfo ? 'ინფოს დაკეცვა ⇥' : 'ინფოს გახსნა ⇤'}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {mode === 'all' ? (
+        <ChatBroadcast />
+      ) : (
+      <div
+        className={`grid gap-4 lg:h-[calc(100vh-270px)] lg:min-h-[480px] ${
+          showList
+            ? showInfo
+              ? 'lg:grid-cols-[300px_minmax(0,1fr)_260px]'
+              : 'lg:grid-cols-[300px_minmax(0,1fr)]'
+            : showInfo
+              ? 'lg:grid-cols-[minmax(0,1fr)_260px]'
+              : 'lg:grid-cols-1'
+        }`}
+      >
+        <div className={`${panel} flex min-h-0 flex-col gap-2 p-3 ${showList ? '' : 'lg:hidden'}`}>
           <Tabs
             value={tab}
             onChange={setTab}
@@ -241,7 +279,7 @@ export default function SupportChatAdminPage() {
           )}
         </div>
 
-        <div className={`${panel} min-h-0 overflow-y-auto p-3`}>
+        <div className={`${panel} min-h-0 overflow-y-auto p-3 ${showInfo ? '' : 'lg:hidden'}`}>
           {!selected || selected.startsWith('guest:') ? (
             <p className="text-sm text-gray-500">{selected ? 'სტუმარი — ანგარიში არ აქვს' : 'იუზერის ინფო აქ გამოჩნდება'}</p>
           ) : (
@@ -249,6 +287,7 @@ export default function SupportChatAdminPage() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
