@@ -5,7 +5,14 @@ import { Alert, Button, input, panel } from '@/components/panel/ui';
 import { API_BASE, apiGetJson } from '@/lib/api';
 
 type Category = { key: string; label: string; users: number };
-type Audience = { total: number; reachable: number; userIds: string[] };
+type Audience = { total: number; reachable: number; userIds: string[]; byPlatform?: { android: number; ios: number } };
+type Platform = 'all' | 'android' | 'ios';
+
+const PLATFORMS: { value: Platform; label: string }[] = [
+  { value: 'all', label: 'ორივე' },
+  { value: 'android', label: 'Android' },
+  { value: 'ios', label: 'iOS' },
+];
 
 /** Screens the app can open from a push. */
 const DESTINATIONS = [
@@ -42,6 +49,7 @@ export default function Composer() {
   const [plan, setPlan] = useState('any');
   const [inactiveDays, setInactiveDays] = useState(0);
   const [unpaidFine, setUnpaidFine] = useState(false);
+  const [platform, setPlatform] = useState<Platform>('all');
   const [preview, setPreview] = useState<{ key: string; audience: Audience }>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -58,7 +66,7 @@ export default function Composer() {
     };
   }, [days]);
 
-  const filter = { categories: chosen, days, minVisits, plan, inactiveDays: inactiveDays || undefined, unpaidFine };
+  const filter = { categories: chosen, days, minVisits, plan, inactiveDays: inactiveDays || undefined, unpaidFine, platform };
   const key = JSON.stringify(filter);
   // A count belongs to the filters it was made with.
   const audience = preview?.key === key ? preview.audience : undefined;
@@ -81,7 +89,8 @@ export default function Composer() {
 
   const send = async () => {
     if (!audience?.reachable || !title.trim() || !body.trim()) return;
-    if (!confirm(`გაიგზავნოს ${audience.reachable} იუზერთან?\n\n${title}\n${body}`)) return;
+    const where = platform === 'all' ? '' : ` (${platform === 'ios' ? 'iOS' : 'Android'})`;
+    if (!confirm(`გაიგზავნოს ${audience.reachable} იუზერთან${where}?\n\n${title}\n${body}`)) return;
     setSending(true);
     setError('');
     setResult('');
@@ -91,6 +100,7 @@ export default function Composer() {
         body: body.trim(),
         data: { type: 'general', screen: 'Notifications', route },
         userIds: audience.userIds,
+        platform,
       });
       setResult(res.message || 'გაიგზავნა');
       setTitle('');
@@ -110,6 +120,23 @@ export default function Composer() {
 
         <section className={`${panel} space-y-3 p-4`}>
           <p className="font-medium dark:text-white">ვის გავუგზავნოთ</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="ტელეფონი">
+            {PLATFORMS.map((p) => {
+              const count = p.value === 'all' ? undefined : audience?.byPlatform?.[p.value];
+              return (
+                <button
+                  key={p.value}
+                  type="button"
+                  aria-pressed={platform === p.value}
+                  onClick={() => setPlatform(p.value)}
+                  className={`min-h-10 rounded-[10px] border px-3 text-sm ${platform === p.value ? 'border-brand-500 bg-brand-500 text-white' : 'border-gray-200 dark:border-gray-700 dark:text-gray-200'}`}
+                >
+                  {p.label}
+                  {count != null ? ` · ${count}` : ''}
+                </button>
+              );
+            })}
+          </div>
           <div className="flex flex-wrap gap-2">
             <select className={input} aria-label="პერიოდი" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={7}>აქტივობა: ბოლო 7 დღე</option>
@@ -180,7 +207,9 @@ export default function Composer() {
           <p className="text-sm text-gray-500">მიუვა</p>
           <p className="text-3xl font-semibold dark:text-white">{audience ? audience.reachable : '…'}</p>
           <p className="text-sm text-gray-500">
-            {audience ? `ფილტრს ${audience.total} იუზერი ერგება, ${audience.total - audience.reachable}-ს ტოკენი არ აქვს` : 'ითვლება…'}
+            {audience
+              ? `ფილტრს ${audience.total} იუზერი ერგება, ${audience.total - audience.reachable}-ს ${platform === 'all' ? 'ტოკენი არ აქვს' : `${platform === 'ios' ? 'iOS' : 'Android'} ტელეფონი არ აქვს`}`
+              : 'ითვლება…'}
           </p>
           <Button variant="primary" className="w-full" onClick={send} disabled={sending || !audience?.reachable || !title.trim() || !body.trim()}>
             {sending ? 'იგზავნება…' : 'გაგზავნა'}
