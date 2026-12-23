@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 interface Company {
   _id: string; name: string; taxId?: string; cars: number; carLimit: number;
-  finesEnabled: boolean; isActive: boolean; ownerPhone?: string; ownerName?: string; createdAt: string;
+  finesEnabled: boolean; smsEnabled?: boolean; isActive: boolean; ownerPhone?: string; ownerName?: string; createdAt: string;
 }
-type Change = Partial<Pick<Company, 'finesEnabled' | 'isActive' | 'carLimit'>>;
+type Change = Partial<Pick<Company, 'finesEnabled' | 'smsEnabled' | 'isActive' | 'carLimit'>>;
 
 async function api<T>(path = '', method = 'GET', data?: unknown): Promise<T> {
   const response = await fetch(`/api/fleet-companies${path}`, {
@@ -63,7 +63,7 @@ export default function FleetsPage() {
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
           <table className="w-full text-left text-sm text-gray-800 dark:text-gray-200">
             <thead className="border-b border-gray-200 text-gray-500 dark:border-gray-800">
-              <tr>{['კომპანია', 'მფლობელი', 'მანქანები', 'ლიმიტი', 'ჯარიმები', 'წვდომა', 'თარიღი'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
+              <tr>{['კომპანია', 'მფლობელი', 'მანქანები', 'ლიმიტი', 'ჯარიმები', 'SMS', 'წვდომა', 'თარიღი'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
               {companies.map((c) => (
@@ -77,6 +77,7 @@ export default function FleetsPage() {
                       className="w-20 rounded-lg border border-gray-300 bg-transparent px-2 py-1.5 dark:border-gray-700" />
                   </td>
                   <td className="px-4 py-3"><Toggle on={c.finesEnabled} label={`${c.name}: ჯარიმების შემოწმება`} disabled={busy === c._id} onChange={() => void change(c, { finesEnabled: !c.finesEnabled })} /></td>
+                  <td className="px-4 py-3"><Toggle on={Boolean(c.smsEnabled)} label={`${c.name}: SMS შეხსენებები`} disabled={busy === c._id} onChange={() => void change(c, { smsEnabled: !c.smsEnabled })} /></td>
                   <td className="px-4 py-3"><Toggle on={c.isActive} label={`${c.name}: პანელზე წვდომა`} disabled={busy === c._id} onChange={() => void change(c, { isActive: !c.isActive })} /></td>
                   <td className="px-4 py-3 whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString('ka-GE', { timeZone: 'Asia/Tbilisi' })}</td>
                 </tr>
