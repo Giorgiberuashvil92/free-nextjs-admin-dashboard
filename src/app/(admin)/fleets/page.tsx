@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 interface Company {
   _id: string; name: string; taxId?: string; cars: number; carLimit: number;
   finesEnabled: boolean; smsEnabled?: boolean; isActive: boolean; ownerPhone?: string; ownerName?: string; createdAt: string;
+  offerRequests?: { _id: string; title: string; createdAt?: string }[];
 }
 type Change = Partial<Pick<Company, 'finesEnabled' | 'smsEnabled' | 'isActive' | 'carLimit'>>;
 
@@ -50,6 +51,16 @@ export default function FleetsPage() {
     finally { setBusy(null); }
   }
 
+  async function called(company: Company, id: string) {
+    setBusy(company._id); setError('');
+    try {
+      await api(`/offer-requests/${id}`, 'PATCH', { called: true });
+      setCompanies((current) => current.map((c) => (c._id === company._id ? { ...c, offerRequests: c.offerRequests?.filter((r) => r._id !== id) } : c)));
+    } catch (e) { setError(e instanceof Error ? e.message : 'შენახვა ვერ მოხერხდა'); }
+    finally { setBusy(null); }
+  }
+  const requests = companies.flatMap((company) => (company.offerRequests ?? []).map((request) => ({ company, request })));
+
   return (
     <div className="space-y-5">
       <div>
@@ -57,6 +68,22 @@ export default function FleetsPage() {
         <p className="mt-1 text-sm text-gray-500">კომპანიები, რომლებიც ბიზნეს პანელში დარეგისტრირდნენ. ჯარიმების შემოწმება მხოლოდ აქედან ირთვება.</p>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {requests.length > 0 && (
+        <section className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200">
+          <h2 className="mb-2 text-base font-semibold">დასარეკია: შეთავაზებით დაინტერესდნენ ({requests.length})</h2>
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+            {requests.map(({ company, request }) => (
+              <li key={request._id} className="flex flex-wrap items-center gap-x-5 gap-y-1 py-2.5">
+                <span className="font-semibold">{company.name}</span>
+                <a href={`tel:${company.ownerPhone}`} className="text-brand-500">{company.ownerPhone}</a>
+                <span className="flex-1">{request.title}</span>
+                {request.createdAt && <span className="text-gray-500">{new Date(request.createdAt).toLocaleDateString('ka-GE', { timeZone: 'Asia/Tbilisi' })}</span>}
+                <button type="button" disabled={busy === company._id} onClick={() => void called(company, request._id)} className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium disabled:opacity-50 dark:border-gray-700">დავრეკე</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {loading ? <p className="text-gray-500">იტვირთება...</p> : companies.length === 0 ? (
         !error && <p className="rounded-xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-gray-700">ჯერ არცერთი კომპანია არ დარეგისტრირებულა.</p>
       ) : (

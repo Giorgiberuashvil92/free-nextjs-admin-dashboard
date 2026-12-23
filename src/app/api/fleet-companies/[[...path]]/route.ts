@@ -6,11 +6,13 @@ async function forward(request: NextRequest, context: Context) {
   const token = request.cookies.get(PANEL_AUTH_COOKIE)?.value;
   if (!token) return NextResponse.json({ message: 'ავტორიზაცია საჭიროა' }, { status: 401 });
   const { path = [] } = await context.params;
-  if (path.length > 1 || (path[0] && !/^[a-f\d]{24}$/i.test(path[0]))) {
+  const requests = path[0] === 'offer-requests';
+  const [id] = requests ? path.slice(1) : path;
+  if (path.length > (requests ? 2 : 1) || (id ? !/^[a-f\d]{24}$/i.test(id) : requests)) {
     return NextResponse.json({ message: 'არასწორი მისამართი' }, { status: 400 });
   }
   try {
-    const response = await fetch(`${getPanelBackendBaseUrl()}/fleet-admin/companies${path[0] ? `/${path[0]}` : ''}`, {
+    const response = await fetch(`${getPanelBackendBaseUrl()}/fleet-admin/${requests ? 'offer-requests' : 'companies'}${id ? `/${id}` : ''}`, {
       method: request.method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: request.method === 'PATCH' ? await request.text() : undefined,
