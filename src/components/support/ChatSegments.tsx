@@ -12,6 +12,8 @@ export type Segment = {
   unpaidFine: boolean;
   categories: string[];
   days: number;
+  /** რომელ ტელეფონზეა იუზერი */
+  platform: 'all' | 'android' | 'ios';
 };
 
 export const EMPTY_SEGMENT: Segment = {
@@ -22,10 +24,11 @@ export const EMPTY_SEGMENT: Segment = {
   unpaidFine: false,
   categories: [],
   days: 30,
+  platform: 'all',
 };
 
 export const isFiltered = (s: Segment) =>
-  s.plan !== 'any' || !!s.activity || !!s.newDays || s.car !== 'any' || s.unpaidFine || s.categories.length > 0;
+  s.plan !== 'any' || s.platform !== 'all' || !!s.activity || !!s.newDays || s.car !== 'any' || s.unpaidFine || s.categories.length > 0;
 
 /** The shape the backend's audience filter expects. */
 export function toFilter({ activity, ...rest }: Segment) {
@@ -67,6 +70,12 @@ export default function ChatSegments({ value, onChange, disabled }: { value: Seg
       <div className="flex flex-wrap items-center gap-2">
         {([['any', 'ყველა'], ['premium', 'პრემიუმი'], ['free', 'არაპრემიუმი']] as const).map(([key, label]) => (
           <button key={key} type="button" aria-pressed={value.plan === key} className={chip(value.plan === key)} onClick={() => set({ plan: key })}>
+            {label}
+          </button>
+        ))}
+        <span className="mx-1 h-6 w-px bg-gray-200 dark:bg-gray-700" aria-hidden />
+        {([['all', 'ორივე'], ['android', 'Android'], ['ios', 'iOS']] as const).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={value.platform === key} className={chip(value.platform === key)} onClick={() => set({ platform: key })}>
             {label}
           </button>
         ))}
