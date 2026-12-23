@@ -84,12 +84,14 @@ export const navigation: NavSection[] = [
     name: "პროდუქტები და სერვისები",
     children: [
       { name: "OBD შეკვეთები", path: "/obd-orders" },
+      { name: "მაღაზიის შეკვეთები", path: "/shop-orders" },
       { name: "EV პრომო კოდები", path: "/ev-promo-codes" },
       {
         name: "მოთხოვნები",
         children: [
           { name: "საწვავი", path: "/leads?tab=exclusive" },
           { name: "OBD მოთხოვნა", path: "/obd-orders?status=pending_payment" },
+          { name: "მაღაზიის შეკვეთა", path: "/shop-orders?status=new" },
           { name: "დაზღვევის მოთხოვნა", path: "/leads?tab=insurance" },
           { name: "განვადების მოთხოვნა", path: "/financing-leads" },
         ],

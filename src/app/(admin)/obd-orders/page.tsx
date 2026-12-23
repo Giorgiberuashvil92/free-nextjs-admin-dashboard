@@ -5,6 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Badge, Button, Drawer, PageHeader, Table, input, panel } from "@/components/panel/ui";
 
 type Status = "pending_payment" | "paid" | "processing" | "shipped" | "delivered";
+const carLabel = (order: { carMake?: string; carModel?: string; carYear?: number }) =>
+  [order.carMake, order.carModel, order.carYear].filter(Boolean).join(" ");
+
 type Order = {
   _id: string;
   userId: string;
@@ -13,6 +16,9 @@ type Order = {
   city: string;
   address: string;
   notes?: string;
+  carMake?: string;
+  carModel?: string;
+  carYear?: number;
   zone: "tbilisi" | "outside";
   deliveryFee: number;
   status: Status;
@@ -121,11 +127,12 @@ function ObdOrders() {
       </div>
       {error && !open && <Alert>{error}</Alert>}
       <div className={panel}>
-        <Table head={["ვინ", "ტელეფონი", "სად", "თარიღი", "სტატუსი"]} empty={visible.length ? undefined : loading ? "იტვირთება…" : "შეკვეთები არ მოიძებნა"}>
+        <Table head={["ვინ", "ტელეფონი", "მანქანა", "სად", "თარიღი", "სტატუსი"]} empty={visible.length ? undefined : loading ? "იტვირთება…" : "შეკვეთები არ მოიძებნა"}>
           {visible.map((order) => (
             <tr key={order._id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5" onClick={() => { setError(""); setOpenId(order._id); }}>
               <td className="font-medium"><button type="button" className="text-left hover:text-brand-500">{order.recipient}</button></td>
               <td className="whitespace-nowrap tabular-nums"><a href={`tel:${order.phone}`} className="text-brand-500 hover:underline" onClick={(e) => e.stopPropagation()}>{order.phone}</a></td>
+              <td className="whitespace-nowrap">{carLabel(order) || "—"}</td>
               <td className="max-w-xs truncate">{order.city}, {order.address}</td>
               <td className="whitespace-nowrap">{formatDate(order.createdAt)}</td>
               <td><Badge tone={statusTone(order.status)}>{labels[order.status] || order.status}</Badge></td>
@@ -142,6 +149,7 @@ function ObdOrders() {
             <dl className="space-y-3">
               {([
                 ["ტელეფონი", open.phone],
+                ["მანქანა", carLabel(open)],
                 ["მისამართი", `${open.city}, ${open.address}`],
                 ["მიწოდება", `${open.deliveryFee} ₾, ${open.zone === "tbilisi" ? "თბილისი" : "სხვა ქალაქი / სოფელი"}`],
                 ["მითითება", open.notes],
