@@ -26,6 +26,7 @@ type UserRow = {
   role: string;
   isActive: boolean;
   euroinsEligible?: boolean;
+  euroinsManual?: boolean;
   createdAt?: number | string;
   updatedAt?: number | string;
   avatar?: string;
@@ -99,6 +100,7 @@ export default function UsersPage() {
   const [deletingSubscriptionUserId, setDeletingSubscriptionUserId] = useState<string | null>(null);
   const [giftingObdUserId, setGiftingObdUserId] = useState<string | null>(null);
   const [grantingPremiumUserId, setGrantingPremiumUserId] = useState<string | null>(null);
+  const [euroinsManualUserId, setEuroinsManualUserId] = useState<string | null>(null);
   const [euroinsRechecking, setEuroinsRechecking] = useState(false);
   const [euroinsRecheck, setEuroinsRecheck] = useState<EuroinsRecheckResult | null>(null);
   const [euroinsRecheckErr, setEuroinsRecheckErr] = useState("");
@@ -623,6 +625,32 @@ export default function UsersPage() {
       }
     }
   });
+
+  const handleEuroinsManual = async (user: UserRow, active: boolean) => {
+    const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.id;
+    if (!confirm(active
+      ? `მივანიჭოთ ${name} (${user.id}) EUROINS Premium ხელით?\n\nპოლისი არ მოწმდება და თავისით არ გაუქმდება.`
+      : `მოვუხსნათ ${name} (${user.id}) ხელით მინიჭებული EUROINS Premium?`)) return;
+
+    setEuroinsManualUserId(user.id);
+    try {
+      const response = await fetch('/api/admin/euroins/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, active }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.success !== true) {
+        throw new Error(body.message || `ვერ შესრულდა (${response.status})`);
+      }
+      alert(active ? '✅ EUROINS მიენიჭა' : '✅ EUROINS მოიხსნა');
+      await load();
+    } catch (e) {
+      alert(`❌ ${e instanceof Error ? e.message : 'ვერ შესრულდა'}`);
+    } finally {
+      setEuroinsManualUserId(null);
+    }
+  };
 
   const recheckEuroins = async () => {
     setEuroinsRechecking(true);
@@ -1153,6 +1181,16 @@ export default function UsersPage() {
                     >
                       {giftingObdUserId === u.id ? 'ენიჭება…' : 'OBD Premium-ის ჩუქება'}
                     </button>
+                    {(!u.euroinsEligible || u.euroinsManual) && (
+                      <button
+                        type="button"
+                        onClick={() => void handleEuroinsManual(u, !u.euroinsManual)}
+                        disabled={euroinsManualUserId !== null}
+                        className="mt-2 block rounded border border-blue-300 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/20"
+                      >
+                        {euroinsManualUserId === u.id ? 'ინახება…' : u.euroinsManual ? 'EUROINS-ის მოხსნა' : 'EUROINS-ის მინიჭება'}
+                      </button>
+                    )}
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-3">
