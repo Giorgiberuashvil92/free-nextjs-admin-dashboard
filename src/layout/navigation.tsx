@@ -104,6 +104,7 @@ export const navigation: NavSection[] = [
     children: [
       { name: "მომხმარებლის მანქანები", path: "/cars" },
       { name: "ჯარიმები", path: "/fines" },
+      { name: "ავტოპარკები", path: "/fleets" },
       { name: "გაქირავება", path: "/car-rentals" },
       { name: "ბრენდები და მოდელები", path: "/car-brands" },
     ],
