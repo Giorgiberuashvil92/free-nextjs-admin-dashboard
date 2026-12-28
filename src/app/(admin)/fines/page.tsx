@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet } from '@/lib/api';
+import FinesPush from '@/components/fines/FinesPush';
 import { Alert, Badge, Button, formatDate, input, PageHeader, panel, Stats, Table, Tabs } from '@/components/panel/ui';
 
 const BACKEND_URL =
@@ -47,7 +48,26 @@ interface SaRegistrationWithOwner {
   owner?: { firstName?: string; lastName?: string } | null;
 }
 
+interface FineTotal {
+  count: number;
+  amount: number;
+  checkedAt?: string;
+}
+
+function FineCell({ fines }: { fines?: FineTotal }) {
+  if (!fines) return <span className="text-gray-400">—</span>;
+  if (!fines.count) return <span className="text-gray-400">0</span>;
+  return (
+    <span className="whitespace-nowrap font-semibold text-error-600">
+      {fines.count}
+      {fines.amount > 0 && <span className="ml-1 text-xs font-normal">({Math.round(fines.amount * 100) / 100} ₾)</span>}
+      {fines.checkedAt && <span className="block text-xs font-normal text-gray-500">{formatDate(fines.checkedAt)}</span>}
+    </span>
+  );
+}
+
 interface RegisteredVehicleWithOwner {
+  fines?: FineTotal;
   _id: string;
   userId: string;
   vehicleNumber: string;
@@ -91,9 +111,9 @@ function PatrolFines() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  /** ნაგულისხმევად: მხოლოდ არა-პრემიუმი + ჯარიმების მონიტორინგი ჩართული (isActive) */
+  /** ფილტრი: მხოლოდ არა-პრემიუმი + ჯარიმების მონიტორინგი ჩართული (isActive) */
   const [showNonPremiumMonitoredOnly, setShowNonPremiumMonitoredOnly] =
-    useState(true);
+    useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [deleteSaId, setDeleteSaId] = useState('');
   const [deletingSaId, setDeletingSaId] = useState<number | null>(null);
@@ -329,7 +349,7 @@ function PatrolFines() {
       (ownerName || '').toLowerCase().includes(searchLower) ||
       (vehicle.owner?.email || '').toLowerCase().includes(searchLower)
     );
-  });
+  }).sort((a, b) => (b.fines?.count ?? 0) - (a.fines?.count ?? 0));
 
   const getWhoAddedForSaVehicle = (saVehicleId: number): SaRegistrationWithOwner | null =>
     saRegistrations.find((r) => r.saVehicleId === saVehicleId) ?? null;
@@ -382,7 +402,7 @@ function PatrolFines() {
             })}
           </Table>
         ) : (
-          <Table head={['ნომერი', 'ტექ. პასპორტი', 'მფლობელი', 'SA ID', 'დაემატა', 'Premium', '']} empty={!loading && !filteredVehicles.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
+          <Table head={['ნომერი', 'ტექ. პასპორტი', 'მფლობელი', 'ჯარიმა', 'SA ID', 'დაემატა', 'Premium', '']} empty={!loading && !filteredVehicles.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
             {filteredVehicles.map((vehicle) => {
               const premium = isUserPremium(vehicle.userId);
               const busy = busyUserId === vehicle.userId;
@@ -394,6 +414,7 @@ function PatrolFines() {
                     <div>{ownerName(vehicle.owner) || 'უსახელო'}</div>
                     <div className="text-xs text-gray-500">{vehicle.owner?.phone || vehicle.userId}</div>
                   </td>
+                  <td className="tabular-nums"><FineCell fines={vehicle.fines} /></td>
                   <td className="tabular-nums">{vehicle.saVehicleId}</td>
                   <td>{formatDate(vehicle.addDate || vehicle.createdAt)}</td>
                   <td><Badge tone={premium ? 'green' : 'orange'}>{premium ? 'Premium' : 'არა'}</Badge></td>
@@ -415,6 +436,11 @@ function PatrolFines() {
         )}
       </div>
 
+      <FinesPush
+        kind="patrol"
+        rows={filteredVehicles.map((v) => ({ userId: v.userId, name: v.owner?.firstName, count: v.fines?.count ?? 0, checkedAt: v.fines?.checkedAt }))}
+      />
+
       <details className={`${panel} p-4 text-sm`}>
         <summary className="cursor-pointer font-medium">მანქანის წაშლა SA ID-ით</summary>
         <div className="mt-3 flex flex-wrap gap-3">
@@ -427,6 +453,7 @@ function PatrolFines() {
 }
 
 interface MunicipalVehicle {
+  fines?: FineTotal;
   _id: string;
   userId: string;
   carId: string;
@@ -470,6 +497,7 @@ function MunicipalFines() {
       [v.vehicleNumber, v.userId, v.carId, v.owner?.firstName, v.owner?.lastName, v.owner?.phone]
         .some((value) => value?.toLowerCase().includes(query)));
   }, [vehicles, search, status]);
+  const sorted = [...filtered].sort((a, b) => (b.fines?.count ?? 0) - (a.fines?.count ?? 0));
   const users = new Set(vehicles.map((v) => v.userId)).size;
 
   return (
@@ -492,14 +520,15 @@ function MunicipalFines() {
           </select>
           <Button onClick={() => void load()} disabled={loading}>{loading ? 'იტვირთება...' : 'განახლება'}</Button>
         </div>
-        <Table head={['ნომერი', 'მომხმარებელი', 'ჩანაწერი', 'ბოლო შედეგი', 'ბოლო შემოწმება']} empty={!loading && !filtered.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
-          {filtered.map((v) => (
+        <Table head={['ნომერი', 'მომხმარებელი', 'ჯარიმა', 'ჩანაწერი', 'ბოლო შედეგი', 'ბოლო შემოწმება']} empty={!loading && !filtered.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
+          {sorted.map((v) => (
             <tr key={v._id}>
               <td className="whitespace-nowrap font-medium">{v.vehicleNumber}</td>
               <td>
                 <div>{[v.owner?.firstName, v.owner?.lastName].filter(Boolean).join(' ') || 'უსახელო'}</div>
                 <div className="text-xs text-gray-500">{v.owner?.phone || v.userId}</div>
               </td>
+              <td className="tabular-nums"><FineCell fines={v.fines} /></td>
               <td><Badge tone={v.isActive ? 'green' : 'gray'}>{v.isActive ? 'აქტიური' : 'არააქტიური'}</Badge></td>
               <td>
                 <Badge tone={v.lastSyncStatus === 'failed' ? 'red' : v.lastSyncStatus === 'success' ? 'green' : 'gray'}>{statuses[v.lastSyncStatus] || v.lastSyncStatus}</Badge>
@@ -510,6 +539,10 @@ function MunicipalFines() {
           ))}
         </Table>
       </div>
+      <FinesPush
+        kind="municipal"
+        rows={sorted.map((v) => ({ userId: v.userId, name: v.owner?.firstName, count: v.fines?.count ?? 0, checkedAt: v.lastCheckedAt }))}
+      />
     </div>
   );
 }
