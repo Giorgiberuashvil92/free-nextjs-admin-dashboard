@@ -27,6 +27,22 @@ export default function FinesPage() {
   );
 }
 
+type SortKey = 'date' | 'fines';
+
+/** ახალი თარიღი პირველი; უთარიღო ჩანაწერები ბოლოში */
+function byNewest(a?: string, b?: string): number {
+  return (Date.parse(b ?? '') || 0) - (Date.parse(a ?? '') || 0);
+}
+
+function SortSelect({ value, onChange, dateLabel }: { value: SortKey; onChange: (value: SortKey) => void; dateLabel: string }) {
+  return (
+    <select aria-label="დალაგება" value={value} onChange={(e) => onChange(e.target.value as SortKey)} className={`${input} dark:bg-gray-900`}>
+      <option value="date">{dateLabel}</option>
+      <option value="fines">ჯერ ყველაზე მეტი ჯარიმა</option>
+    </select>
+  );
+}
+
 interface SubscriptionRow {
   userId: string;
   status: string;
@@ -111,6 +127,7 @@ function PatrolFines() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [sort, setSort] = useState<SortKey>('date');
   /** ფილტრი: მხოლოდ არა-პრემიუმი + ჯარიმების მონიტორინგი ჩართული (isActive) */
   const [showNonPremiumMonitoredOnly, setShowNonPremiumMonitoredOnly] =
     useState(false);
@@ -349,7 +366,11 @@ function PatrolFines() {
       (ownerName || '').toLowerCase().includes(searchLower) ||
       (vehicle.owner?.email || '').toLowerCase().includes(searchLower)
     );
-  }).sort((a, b) => (b.fines?.count ?? 0) - (a.fines?.count ?? 0));
+  }).sort((a, b) =>
+    (sort === 'fines' ? (b.fines?.count ?? 0) - (a.fines?.count ?? 0) : 0) ||
+    byNewest(a.addDate || a.createdAt, b.addDate || b.createdAt),
+  );
+  const sortedActiveSA = [...activeSA].sort((a, b) => byNewest(a.addDate, b.addDate));
 
   const getWhoAddedForSaVehicle = (saVehicleId: number): SaRegistrationWithOwner | null =>
     saRegistrations.find((r) => r.saVehicleId === saVehicleId) ?? null;
@@ -377,6 +398,7 @@ function PatrolFines() {
           {view === 'vehicles' && (
             <>
               <input aria-label="ძებნა" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="ნომერი, ტექ. პასპორტი, ტელეფონი, სახელი" className={`${input} min-w-64 flex-1`} />
+              <SortSelect value={sort} onChange={setSort} dateLabel="ჯერ ახალი დამატებული" />
               <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input type="checkbox" checked={showNonPremiumMonitoredOnly} onChange={(e) => setShowNonPremiumMonitoredOnly(e.target.checked)} />
                 მხოლოდ Premium-ის გარეშე, ჩართული მონიტორინგით
@@ -388,7 +410,7 @@ function PatrolFines() {
 
         {view === 'sa' ? (
           <Table head={['SA ID', 'ნომერი', 'ტექ. პასპორტი', 'დაემატა', 'ვინ დაამატა']} empty={!loading && !activeSA.length ? 'SA აქტივში ჩანაწერი არ არის' : undefined}>
-            {activeSA.map((a) => {
+            {sortedActiveSA.map((a) => {
               const reg = getWhoAddedForSaVehicle(a.id);
               return (
                 <tr key={a.id}>
@@ -479,6 +501,7 @@ function MunicipalFines() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [sort, setSort] = useState<SortKey>('date');
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -497,7 +520,10 @@ function MunicipalFines() {
       [v.vehicleNumber, v.userId, v.carId, v.owner?.firstName, v.owner?.lastName, v.owner?.phone]
         .some((value) => value?.toLowerCase().includes(query)));
   }, [vehicles, search, status]);
-  const sorted = [...filtered].sort((a, b) => (b.fines?.count ?? 0) - (a.fines?.count ?? 0));
+  const sorted = [...filtered].sort((a, b) =>
+    (sort === 'fines' ? (b.fines?.count ?? 0) - (a.fines?.count ?? 0) : 0) ||
+    byNewest(a.lastCheckedAt, b.lastCheckedAt),
+  );
   const users = new Set(vehicles.map((v) => v.userId)).size;
 
   return (
@@ -518,6 +544,7 @@ function MunicipalFines() {
             <option value="">ყველა სტატუსი</option>
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          <SortSelect value={sort} onChange={setSort} dateLabel="ჯერ ახალი შემოწმებული" />
           <Button onClick={() => void load()} disabled={loading}>{loading ? 'იტვირთება...' : 'განახლება'}</Button>
         </div>
         <Table head={['ნომერი', 'მომხმარებელი', 'ჯარიმა', 'ჩანაწერი', 'ბოლო შედეგი', 'ბოლო შემოწმება']} empty={!loading && !filtered.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
