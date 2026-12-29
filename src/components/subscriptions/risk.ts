@@ -25,7 +25,7 @@ export const RISK_REASONS: { key: RiskReason; label: string }[] = [
   { key: 'other', label: 'სხვა მიზეზი' },
 ];
 
-const reasonOf = (text = ''): RiskReason =>
+export const reasonOf = (text = ''): RiskReason =>
   /insufficient funds/i.test(text) ? 'funds' : /limited|blocked/i.test(text) ? 'blocked' : /expired/i.test(text) ? 'expired' : 'other';
 
 export async function loadChargeHistory(): Promise<ChargeHistory[]> {

@@ -11,6 +11,7 @@ import {
 } from '@/components/subscriptions/data';
 import Forecast from '@/components/subscriptions/Forecast';
 import { INSURANCE_MONTHLY } from '@/components/subscriptions/forecast';
+import LostSubscribers from '@/components/subscriptions/LostSubscribers';
 import RiskDrawer from '@/components/subscriptions/RiskDrawer';
 import { findRisks, loadChargeHistory, type ChargeHistory } from '@/components/subscriptions/risk';
 import { NO_FILTERS, applyFilters, duplicateUsers, tariffOf, type Filters } from '@/components/subscriptions/filters';
@@ -175,6 +176,7 @@ export default function SubscriptionsPage() {
       />
 
       {rows.length > 0 && <Forecast rows={rows} risks={risks} onOpenRisks={() => setShowRisks(true)} />}
+      <LostSubscribers />
 
       <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
       <div className="flex flex-wrap items-center gap-2">
@@ -275,7 +277,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
   }, []);
 
   const remove = async (s: Subscription) => {
-    if (!confirm(`ნამდვილად გსურთ ამ საბსქრიფშენის წაშლა?\n\n${row.person?.name || s.userId}\nპლანი: ${s.planName}\n\nმომხმარებელი აპში Free გახდება.`)) return;
+    if (!confirm(`ნამდვილად გსურთ ამ გამოწერის გაუქმება?\n\n${row.person?.name || s.userId}\nპლანი: ${s.planName}\n\nმომხმარებელი აპში Free გახდება და თანხა აღარ ჩამოეჭრება. ჩანაწერი ისტორიაში დარჩება.`)) return;
     setDeleting(true);
     setError('');
     try {
@@ -288,7 +290,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
       if (!result.success) throw new Error(result.message || result.error);
       onDeleted();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'წაშლა ვერ მოხერხდა');
+      setError(e instanceof Error && e.message ? e.message : 'გაუქმება ვერ მოხერხდა');
       setDeleting(false);
     }
   };
@@ -330,7 +332,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
           )}
         </div>
 
-        <Button variant="danger" disabled={deleting} onClick={() => remove(row)}>{deleting ? 'იშლება…' : 'გამოწერის წაშლა'}</Button>
+        {row.status === 'active' && <Button variant="danger" disabled={deleting} onClick={() => remove(row)}>{deleting ? 'უქმდება…' : 'გამოწერის გაუქმება'}</Button>}
       </div>
     </Drawer>
   );
