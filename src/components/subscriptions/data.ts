@@ -58,6 +58,7 @@ const list = (res: any) => (Array.isArray(res) ? res : res?.data || []);
 export const paid = (p: Payment) => p.status === 'completed' || p.status === 'success';
 export const rejectReason = (p: Payment) =>
   p.codeDescription || p.metadata?.bogCallbackData?.reject_reason || p.code || p.metadata?.bogCallbackData?.order_status || 'მიზეზი არ ჩანს';
+const isObd = (planId?: string) => planId === 'obd' || planId === 'obd-monthly';
 export const belongsTo = (p: Payment, s: Subscription) =>
   p.context === 'subscription' || p.context === 'test_subscription' || p.metadata?.planId === s.planId;
 
@@ -84,8 +85,12 @@ export function kindOf(s: Subscription): Kind {
 
 export function buildRows(subs: Subscription[], payments: Payment[]): Row[] {
   return subs.map((s) => {
-    const own = payments.filter((p) => p.userId === s.userId && p.isRecurring === true && belongsTo(p, s));
-    const lastPaid = Math.max(0, ...own.filter(paid).map((p) => new Date(p.paymentDate).getTime()));
+    const all = payments.filter((p) => p.userId === s.userId && belongsTo(p, s));
+    const own = all.filter((p) => p.isRecurring === true);
+    // A renewal the person makes in the app (say, with a new card) is not recurring, but it settles the debt too.
+    // OBD is a separate product, so its payment does not settle Premium.
+    const settles = (p: Payment) => paid(p) && (p.isRecurring === true || isObd(p.metadata?.planId) === isObd(s.planId));
+    const lastPaid = Math.max(0, ...all.filter(settles).map((p) => new Date(p.paymentDate).getTime()));
     const rejected = own
       .filter((p) => p.status === 'rejected' && new Date(p.paymentDate).getTime() >= lastPaid)
       .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
