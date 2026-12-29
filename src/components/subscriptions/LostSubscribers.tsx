@@ -57,7 +57,7 @@ export default function LostSubscribers() {
   }, []);
 
   if (failed) return <Alert>წასული გამომწერები ვერ ჩაიტვირთა.</Alert>;
-  if (!lost) return null;
+  if (!lost) return <p className="text-sm text-gray-500">იტვირთება…</p>;
   const inMonth = (m: string) => lost.filter((r) => monthOf(new Date(r.leftAt).getTime()) === m);
 
   return (

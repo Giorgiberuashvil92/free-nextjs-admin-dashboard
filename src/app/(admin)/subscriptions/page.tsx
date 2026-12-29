@@ -73,6 +73,7 @@ export default function SubscriptionsPage() {
   const [showRisks, setShowRisks] = useState(false);
   const [openId, setOpenId] = useState('');
   const [tab, setTab] = useState<Tab>('all');
+  const [view, setView] = useState<'current' | 'lost'>('current');
   const [charging, setCharging] = useState(false);
   const [chargeResult, setChargeResult] = useState<{ ok: boolean; text: string }>();
 
@@ -148,10 +149,20 @@ export default function SubscriptionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="გამოწერები" description="ვინ იხდის, ვის აქვს საჩუქრად და ვის ვერ ეჭრება">
-        <Button onClick={() => downloadCsv(matches)} disabled={!matches.length}>CSV ({matches.length})</Button>
-        <Button onClick={load} disabled={loading}>განახლება</Button>
-        <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
+        {view === 'current' && (
+          <>
+            <Button onClick={() => downloadCsv(matches)} disabled={!matches.length}>CSV ({matches.length})</Button>
+            <Button onClick={load} disabled={loading}>განახლება</Button>
+            <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
+          </>
+        )}
       </PageHeader>
+
+      <Tabs value={view} onChange={setView} items={[{ key: 'current', label: 'გამოწერები' }, { key: 'lost', label: 'წასული გამომწერები' }]} />
+      {view === 'lost' && <LostSubscribers />}
+
+      {/* Hidden, not removed, so the page keeps its state on a tab switch. */}
+      <div className="space-y-5" hidden={view !== 'current'}>
 
       {error && <Alert>{error}</Alert>}
       {warning && <Alert>{warning}</Alert>}
@@ -176,7 +187,6 @@ export default function SubscriptionsPage() {
       />
 
       {rows.length > 0 && <Forecast rows={rows} risks={risks} onOpenRisks={() => setShowRisks(true)} />}
-      <LostSubscribers />
 
       <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
       <div className="flex flex-wrap items-center gap-2">
@@ -258,6 +268,8 @@ export default function SubscriptionsPage() {
           ))}
         </ul>
       )}
+
+      </div>
 
       {showRisks && <RiskDrawer risks={risks} people={people} onClose={() => setShowRisks(false)} onOpen={(id) => { setShowRisks(false); setOpenId(id); }} />}
       {open && <Details key={open._id} row={open} onClose={() => setOpenId('')} onDeleted={() => { setOpenId(''); load(); }} />}
