@@ -298,7 +298,7 @@ export default function UsersPage() {
 
   const handleDeleteSubscription = async (userId: string, subscription: { _id?: string; userId?: string; planName?: string; planId?: string; status?: string }) => {
     const ok = confirm(
-      `ნამდვილად გსურთ ამ საბსქრიფშენის წაშლა?\n\nUser ID: ${userId}\nპლანი: ${subscription.planName || subscription.planId || 'N/A'}\nსტატუსი: ${subscription.status || 'N/A'}\n\nმომხმარებელი აპში Free გახდება. Recurring ჩამოჭრა აღარ მოხდება.`,
+      `ნამდვილად გსურთ ამ საბსქრიფშენის გაუქმება?\n\nUser ID: ${userId}\nპლანი: ${subscription.planName || subscription.planId || 'N/A'}\nსტატუსი: ${subscription.status || 'N/A'}\n\nმომხმარებელი აპში Free გახდება. Recurring ჩამოჭრა აღარ მოხდება.`,
     );
     if (!ok) return;
 
@@ -314,7 +314,7 @@ export default function UsersPage() {
       });
       const result = await response.json();
       if (result.success) {
-        alert('✅ საბსქრიფშენი წაიშალა');
+        alert('✅ საბსქრიფშენი გაუქმდა');
         setUserSubscriptions((prev) => {
           const next = { ...prev };
           delete next[userId];
@@ -1145,9 +1145,9 @@ export default function UsersPage() {
                                   ? 'bg-gray-200 text-gray-500 border-gray-300 cursor-not-allowed'
                                   : 'text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-700 dark:hover:bg-red-900/20'
                               }`}
-                              title="საბსქრიფშენის წაშლა MongoDB-დან"
+                              title="საბსქრიფშენის გაუქმება"
                             >
-                              {deletingSubscriptionUserId === u.id ? 'იშლება…' : '🗑️ საბ. წაშლა'}
+                              {deletingSubscriptionUserId === u.id ? 'უქმდება…' : 'საბ. გაუქმება'}
                             </button>
                           </div>
                         );

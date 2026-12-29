@@ -11,6 +11,7 @@ import {
 } from '@/components/subscriptions/data';
 import Forecast from '@/components/subscriptions/Forecast';
 import { INSURANCE_MONTHLY } from '@/components/subscriptions/forecast';
+import LostSubscribers from '@/components/subscriptions/LostSubscribers';
 import RiskDrawer from '@/components/subscriptions/RiskDrawer';
 import { findRisks, loadChargeHistory, type ChargeHistory } from '@/components/subscriptions/risk';
 import { NO_FILTERS, applyFilters, duplicateUsers, tariffOf, type Filters } from '@/components/subscriptions/filters';
@@ -72,6 +73,7 @@ export default function SubscriptionsPage() {
   const [showRisks, setShowRisks] = useState(false);
   const [openId, setOpenId] = useState('');
   const [tab, setTab] = useState<Tab>('all');
+  const [view, setView] = useState<'current' | 'lost'>('current');
   const [charging, setCharging] = useState(false);
   const [chargeResult, setChargeResult] = useState<{ ok: boolean; text: string }>();
 
@@ -147,10 +149,20 @@ export default function SubscriptionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="გამოწერები" description="ვინ იხდის, ვის აქვს საჩუქრად და ვის ვერ ეჭრება">
-        <Button onClick={() => downloadCsv(matches)} disabled={!matches.length}>CSV ({matches.length})</Button>
-        <Button onClick={load} disabled={loading}>განახლება</Button>
-        <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
+        {view === 'current' && (
+          <>
+            <Button onClick={() => downloadCsv(matches)} disabled={!matches.length}>CSV ({matches.length})</Button>
+            <Button onClick={load} disabled={loading}>განახლება</Button>
+            <Button variant="primary" onClick={charge} disabled={charging}>{charging ? 'მუშავდება…' : 'გადახდების ჩამოჭრა'}</Button>
+          </>
+        )}
       </PageHeader>
+
+      <Tabs value={view} onChange={setView} items={[{ key: 'current', label: 'გამოწერები' }, { key: 'lost', label: 'წასული გამომწერები' }]} />
+      {view === 'lost' && <LostSubscribers />}
+
+      {/* Hidden, not removed, so the page keeps its state on a tab switch. */}
+      <div className="space-y-5" hidden={view !== 'current'}>
 
       {error && <Alert>{error}</Alert>}
       {warning && <Alert>{warning}</Alert>}
@@ -257,6 +269,8 @@ export default function SubscriptionsPage() {
         </ul>
       )}
 
+      </div>
+
       {showRisks && <RiskDrawer risks={risks} people={people} onClose={() => setShowRisks(false)} onOpen={(id) => { setShowRisks(false); setOpenId(id); }} />}
       {open && <Details key={open._id} row={open} onClose={() => setOpenId('')} onDeleted={() => { setOpenId(''); load(); }} />}
     </div>
@@ -275,7 +289,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
   }, []);
 
   const remove = async (s: Subscription) => {
-    if (!confirm(`ნამდვილად გსურთ ამ საბსქრიფშენის წაშლა?\n\n${row.person?.name || s.userId}\nპლანი: ${s.planName}\n\nმომხმარებელი აპში Free გახდება.`)) return;
+    if (!confirm(`ნამდვილად გსურთ ამ გამოწერის გაუქმება?\n\n${row.person?.name || s.userId}\nპლანი: ${s.planName}\n\nმომხმარებელი აპში Free გახდება და თანხა აღარ ჩამოეჭრება. ჩანაწერი ისტორიაში დარჩება.`)) return;
     setDeleting(true);
     setError('');
     try {
@@ -288,7 +302,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
       if (!result.success) throw new Error(result.message || result.error);
       onDeleted();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'წაშლა ვერ მოხერხდა');
+      setError(e instanceof Error && e.message ? e.message : 'გაუქმება ვერ მოხერხდა');
       setDeleting(false);
     }
   };
@@ -330,7 +344,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
           )}
         </div>
 
-        <Button variant="danger" disabled={deleting} onClick={() => remove(row)}>{deleting ? 'იშლება…' : 'გამოწერის წაშლა'}</Button>
+        {row.status === 'active' && <Button variant="danger" disabled={deleting} onClick={() => remove(row)}>{deleting ? 'უქმდება…' : 'გამოწერის გაუქმება'}</Button>}
       </div>
     </Drawer>
   );
