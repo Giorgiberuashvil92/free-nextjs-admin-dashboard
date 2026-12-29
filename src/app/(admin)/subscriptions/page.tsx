@@ -50,9 +50,9 @@ function whatNext(r: Row) {
 
 type Tab = 'all' | 'paid' | 'problem' | 'euroins' | 'gift' | 'ended';
 
-/** Every tab except "all" and "ended" lists only subscriptions that are running. */
+/** Every tab except "ended" lists only subscriptions that are running. */
 const tabs: { key: Tab; label: string; has: (r: Row) => boolean }[] = [
-  { key: 'all', label: 'ყველა', has: () => true },
+  { key: 'all', label: 'ყველა', has: (r) => r.group !== 'ended' },
   { key: 'paid', label: 'ფასიანი', has: (r) => r.kind === 'paid' && r.group !== 'ended' },
   { key: 'problem', label: 'ვერ ეჭრება', has: (r) => r.group === 'problem' },
   { key: 'euroins', label: 'EUROINS', has: (r) => r.kind === 'euroins' && r.group !== 'ended' },
@@ -143,7 +143,7 @@ export default function SubscriptionsPage() {
   const riskAmount = risks.reduce((s, r) => s + monthly(r.row), 0);
   const cards = reliable.reduce((s, r) => s + monthly(r), 0);
   const price = (list: Row[]) => list.reduce((s, r) => s + (Number(r.planPrice) || 0), 0);
-  const fresh = (days: number) => rows.filter((r) => daysUntil(r.createdAt) > -days).length;
+  const fresh = (days: number) => active.filter((r) => daysUntil(r.createdAt) > -days).length;
   const users = new Set(active.map((r) => r.userId)).size;
 
   return (
@@ -171,13 +171,13 @@ export default function SubscriptionsPage() {
 
       <Stats
         items={[
-          { label: 'სულ საბსქრიფშენი', value: rows.length, note: `ბოლო 30 დღეში +${fresh(30)}` },
-          { label: 'აქტიური', value: active.length, note: `${users} მომხმარებელი` },
+          { label: 'სულ საბსქრიფშენი', value: active.length, note: `აქტიური, ბოლო 30 დღეში +${fresh(30)}` },
+          { label: 'მომხმარებელი', value: users, note: 'ვისაც აქტიური გამოწერა აქვს' },
           { label: 'ფასიანი აქტიური', value: paying.length, note: 'თანხას იხდის' },
           { label: 'ვერ ეჭრება', value: <span className={failing.length ? 'text-error-600' : ''}>{failing.length}</span>, note: `${gel(price(failing))} ჩამოუჭრელი` },
           { label: 'EUROINS', value: count('euroins'), note: `დაზღვევა იხდის ${gel(insurance)} თვეში` },
           { label: 'ნაჩუქარი', value: count('gift'), note: 'ჩვენგან, აქტიური' },
-          { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
+          { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `სულში არ ითვლება, ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
           { label: 'ახალი 7 დღეში', value: fresh(7), note: `დღეს ${fresh(1)}` },
           { label: 'თვიური, რისკიანების გარეშე', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}` },
           { label: '7 დღეში ჩამოიჭრება', value: gel(price(soon)), note: `${soon.length} გადახდა` },
