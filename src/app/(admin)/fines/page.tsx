@@ -44,8 +44,11 @@ function SortSelect({ value, onChange, dateLabel }: { value: SortKey; onChange: 
 }
 
 interface SubscriptionRow {
-  userId: string;
-  status: string;
+  userId?: string;
+  status?: string;
+  planId?: string;
+  nextBillingDate?: string;
+  endDate?: string;
 }
 
 interface ActiveVehicleSA {
@@ -113,17 +116,39 @@ interface AdminDashboardResponse {
   saRegistrations: SaRegistrationWithOwner[];
 }
 
-/** პრემიუმად ჩავთვლით აქტიურ საბსქრიფშენს (იგივე ლოგიკა რაც საბსქრიფშენების გვერდზე) */
-function isPremiumSubscriptionStatus(status: string): boolean {
-  const s = (status || '').toLowerCase().trim();
-  return s === 'active' || s === 'trial' || s === 'trialing';
+/** იგივე წესი, რაც ბექენდში: Premium გეგმა ან მოქმედი OBD, რომელიც Premium-საც შეიცავს */
+function isPremiumSubscription(sub: SubscriptionRow): boolean {
+  if (sub.status !== 'active') return false;
+  const plan = (sub.planId || '').toLowerCase();
+  if (plan === 'premium' || plan.startsWith('premium-')) return true;
+  return plan.startsWith('obd') && Date.parse(sub.nextBillingDate || sub.endDate || '') > Date.now();
+}
+
+/** null: გამოწერები ვერ ჩაიტვირთა, ანუ Premium სტატუსი უცნობია */
+async function fetchPremiumUserIds(): Promise<Set<string> | null> {
+  try {
+    const res = await fetch(`${getClientApiBase()}/subscriptions?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    const subs: SubscriptionRow[] = Array.isArray(raw) ? raw : raw?.data || [];
+    return new Set(subs.filter(isPremiumSubscription).map((sub) => String(sub.userId ?? '')).filter(Boolean));
+  } catch (e) {
+    console.warn('Subscriptions fetch failed:', e);
+    return null;
+  }
+}
+
+function PremiumBadge({ userId, premiumUserIds }: { userId: string; premiumUserIds: Set<string> | null }) {
+  if (!premiumUserIds) return <span className="text-gray-400">—</span>;
+  const premium = premiumUserIds.has(userId);
+  return <Badge tone={premium ? 'green' : 'orange'}>{premium ? 'Premium' : 'არა'}</Badge>;
 }
 
 function PatrolFines() {
   const [vehicles, setVehicles] = useState<RegisteredVehicleWithOwner[]>([]);
   const [activeSA, setActiveSA] = useState<ActiveVehicleSA[]>([]);
   const [saRegistrations, setSaRegistrations] = useState<SaRegistrationWithOwner[]>([]);
-  const [subscriptions, setSubscriptions] = useState<SubscriptionRow[]>([]);
+  const [loadedPremiumIds, setLoadedPremiumIds] = useState<Set<string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -139,14 +164,7 @@ function PatrolFines() {
     text: string;
   } | null>(null);
 
-  const premiumUserIds = useMemo(() => {
-    return new Set(
-      subscriptions
-        .filter((sub) => isPremiumSubscriptionStatus(sub.status))
-        .map((sub) => sub.userId)
-        .filter(Boolean),
-    );
-  }, [subscriptions]);
+  const premiumUserIds = useMemo(() => loadedPremiumIds ?? new Set<string>(), [loadedPremiumIds]);
 
   const nonPremiumMonitoredStats = useMemo(() => {
     const list = vehicles.filter(
@@ -160,34 +178,15 @@ function PatrolFines() {
     setLoading(true);
     setError('');
     try {
-      const base = getClientApiBase();
-      const [data, subRes] = await Promise.all([
+      const [data, premiumIds] = await Promise.all([
         apiGet<AdminDashboardResponse>('/fines/vehicles/admin-dashboard'),
-        fetch(`${base}/subscriptions?t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-        }),
+        fetchPremiumUserIds(),
       ]);
 
       setVehicles(Array.isArray(data?.vehicles) ? data.vehicles : []);
       setActiveSA(Array.isArray(data?.active) ? data.active : []);
       setSaRegistrations(Array.isArray(data?.saRegistrations) ? data.saRegistrations : []);
-
-      if (subRes.ok) {
-        const raw = await subRes.json();
-        const subs: SubscriptionRow[] = Array.isArray(raw)
-          ? raw
-          : (raw?.data || []);
-        setSubscriptions(
-          subs.map((s) => ({
-            userId: String(s.userId ?? ''),
-            status: String(s.status ?? ''),
-          })),
-        );
-      } else {
-        setSubscriptions([]);
-        console.warn('Subscriptions fetch failed:', subRes.status);
-      }
+      setLoadedPremiumIds(premiumIds);
     } catch (e: unknown) {
       console.error('Error loading fines admin data:', e);
       setError(
@@ -197,7 +196,7 @@ function PatrolFines() {
       setVehicles([]);
       setActiveSA([]);
       setSaRegistrations([]);
-      setSubscriptions([]);
+      setLoadedPremiumIds(null);
     } finally {
       setLoading(false);
     }
@@ -439,7 +438,7 @@ function PatrolFines() {
                   <td className="tabular-nums"><FineCell fines={vehicle.fines} /></td>
                   <td className="tabular-nums">{vehicle.saVehicleId}</td>
                   <td>{formatDate(vehicle.addDate || vehicle.createdAt)}</td>
-                  <td><Badge tone={premium ? 'green' : 'orange'}>{premium ? 'Premium' : 'არა'}</Badge></td>
+                  <td><PremiumBadge userId={vehicle.userId} premiumUserIds={loadedPremiumIds} /></td>
                   <td>
                     <div className="flex justify-end gap-2 whitespace-nowrap">
                       <Button small disabled={busy} onClick={() => (premium ? handleRevokePremium(vehicle) : handleGrantPremium(vehicle))}>
@@ -497,6 +496,7 @@ const statuses: Record<string, string> = {
 
 function MunicipalFines() {
   const [vehicles, setVehicles] = useState<MunicipalVehicle[]>([]);
+  const [premiumUserIds, setPremiumUserIds] = useState<Set<string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -506,7 +506,12 @@ function MunicipalFines() {
     setLoading(true);
     setError('');
     try {
-      setVehicles(await apiGet<MunicipalVehicle[]>('/fines/protocol-fines/admin-vehicles'));
+      const [rows, premiumIds] = await Promise.all([
+        apiGet<MunicipalVehicle[]>('/fines/protocol-fines/admin-vehicles'),
+        fetchPremiumUserIds(),
+      ]);
+      setVehicles(rows);
+      setPremiumUserIds(premiumIds);
     } catch {
       setError('მონაცემების ჩატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.');
     } finally {
@@ -547,7 +552,7 @@ function MunicipalFines() {
           <SortSelect value={sort} onChange={setSort} dateLabel="ჯერ ახალი შემოწმებული" />
           <Button onClick={() => void load()} disabled={loading}>{loading ? 'იტვირთება...' : 'განახლება'}</Button>
         </div>
-        <Table head={['ნომერი', 'მომხმარებელი', 'ჯარიმა', 'ჩანაწერი', 'ბოლო შედეგი', 'ბოლო შემოწმება']} empty={!loading && !filtered.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
+        <Table head={['ნომერი', 'მომხმარებელი', 'Premium', 'ჯარიმა', 'ჩანაწერი', 'ბოლო შედეგი', 'ბოლო შემოწმება']} empty={!loading && !filtered.length ? 'ჩანაწერები ვერ მოიძებნა' : undefined}>
           {sorted.map((v) => (
             <tr key={v._id}>
               <td className="whitespace-nowrap font-medium">{v.vehicleNumber}</td>
@@ -555,6 +560,7 @@ function MunicipalFines() {
                 <div>{[v.owner?.firstName, v.owner?.lastName].filter(Boolean).join(' ') || 'უსახელო'}</div>
                 <div className="text-xs text-gray-500">{v.owner?.phone || v.userId}</div>
               </td>
+              <td><PremiumBadge userId={v.userId} premiumUserIds={premiumUserIds} /></td>
               <td className="tabular-nums"><FineCell fines={v.fines} /></td>
               <td><Badge tone={v.isActive ? 'green' : 'gray'}>{v.isActive ? 'აქტიური' : 'არააქტიური'}</Badge></td>
               <td>
