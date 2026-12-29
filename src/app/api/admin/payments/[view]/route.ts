@@ -1,7 +1,7 @@
 import { getPanelBackendBaseUrl, PANEL_AUTH_COOKIE } from "@/lib/panelAuthConfig";
 import { NextRequest, NextResponse } from "next/server";
 
-const VIEWS = new Set(["analytics", "transactions"]);
+const VIEWS = new Set(["analytics", "transactions", "charge-history"]);
 
 /** გადახდების ანალიტიკა და სია, პანელის ტოკენით. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ view: string }> }) {
