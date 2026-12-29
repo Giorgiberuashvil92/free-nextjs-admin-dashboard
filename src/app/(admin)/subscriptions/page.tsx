@@ -9,6 +9,8 @@ import {
   buildRows, daysUntil, downloadCsv, loadHistory, loadPeople, loadSubscriptions, monthly, paid, rejectReason,
   type Payment, type Person, type Row, type Subscription,
 } from '@/components/subscriptions/data';
+import Forecast from '@/components/subscriptions/Forecast';
+import { INSURANCE_MONTHLY } from '@/components/subscriptions/forecast';
 import { NO_FILTERS, applyFilters, duplicateUsers, tariffOf, type Filters } from '@/components/subscriptions/filters';
 
 const MONTHS = ['იანვარს', 'თებერვალს', 'მარტს', 'აპრილს', 'მაისს', 'ივნისს', 'ივლისს', 'აგვისტოს', 'სექტემბერს', 'ოქტომბერს', 'ნოემბერს', 'დეკემბერს'];
@@ -33,7 +35,7 @@ const reasonName = (reason: string) =>
 function whatNext(r: Row) {
   if (r.kind !== 'paid') {
     const from = r.kind === 'euroins' ? 'EUROINS-ის საჩუქარი' : 'ნაჩუქარი';
-    return r.group === 'ended' ? `${from}, ${statusName[r.status] || r.status}` : `${from}, ${sinceDay(r.startDate || r.createdAt)}, თანხა არ ეჭრება`;
+    return r.group === 'ended' ? `${from}, ${statusName[r.status] || r.status}` : `${from}, ${sinceDay(r.startDate || r.createdAt)}, ${r.kind === 'euroins' ? `დაზღვევა გვიხდის ${INSURANCE_MONTHLY} ₾ თვეში` : 'თანხა არ ეჭრება'}`;
   }
   if (r.rejected.length) return `ვერ ჩამოეჭრა ${onDay(r.rejected[0].paymentDate)}: ${rejectReason(r.rejected[0])}`;
   if (r.group === 'ended') return statusName[r.status] || r.status;
@@ -125,6 +127,8 @@ export default function SubscriptionsPage() {
   const paying = active.filter((r) => r.kind === 'paid');
   const failing = rows.filter((r) => r.group === 'problem');
   const soon = paying.filter((r) => r.nextBillingDate && daysUntil(r.nextBillingDate) >= 0 && daysUntil(r.nextBillingDate) <= 7);
+  const insurance = count('euroins') * INSURANCE_MONTHLY;
+  const cards = paying.reduce((s, r) => s + monthly(r), 0);
   const price = (list: Row[]) => list.reduce((s, r) => s + (Number(r.planPrice) || 0), 0);
   const fresh = (days: number) => rows.filter((r) => daysUntil(r.createdAt) > -days).length;
   const users = new Set(active.map((r) => r.userId)).size;
@@ -147,16 +151,18 @@ export default function SubscriptionsPage() {
           { label: 'აქტიური', value: active.length, note: `${users} მომხმარებელი` },
           { label: 'ფასიანი აქტიური', value: paying.length, note: 'თანხას იხდის' },
           { label: 'ვერ ეჭრება', value: <span className={failing.length ? 'text-error-600' : ''}>{failing.length}</span>, note: `${gel(price(failing))} ჩამოუჭრელი` },
-          { label: 'EUROINS', value: count('euroins'), note: 'საჩუქრად, აქტიური' },
+          { label: 'EUROINS', value: count('euroins'), note: `დაზღვევა იხდის ${gel(insurance)} თვეში` },
           { label: 'ნაჩუქარი', value: count('gift'), note: 'ჩვენგან, აქტიური' },
           { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
           { label: 'ახალი 7 დღეში', value: fresh(7), note: `დღეს ${fresh(1)}` },
-          { label: 'თვიური შემოსავალი', value: gel(paying.reduce((s, r) => s + monthly(r), 0)), note: 'ფასიანი გამოწერებიდან' },
+          { label: 'თვიური შემოსავალი', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}` },
           { label: '7 დღეში ჩამოიჭრება', value: gel(price(soon)), note: `${soon.length} გადახდა` },
           { label: 'სულ შემოსული', value: gel(rows.reduce((s, r) => s + (r.totalPaid || 0), 0)), note: 'ყველა გამოწერიდან' },
-          { label: 'საშუალოდ ერთზე', value: gel(paying.length ? paying.reduce((s, r) => s + monthly(r), 0) / paying.length : 0), note: 'თვეში' },
+          { label: 'საშუალოდ ერთზე', value: gel(paying.length ? cards / paying.length : 0), note: 'ფასიანი, თვეში' },
         ]}
       />
+
+      {rows.length > 0 && <Forecast rows={rows} />}
 
       <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
       <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +235,7 @@ export default function SubscriptionsPage() {
                   {r.group === 'problem' ? 'ვერ ეჭრება' : r.group === 'ended' ? statusName[r.status] || r.status : { paid: 'ფასიანი', euroins: 'EUROINS', gift: 'ნაჩუქარი' }[r.kind]}
                 </Badge>
                 <span className="w-44 shrink-0 text-right">
-                  <span className="block font-medium tabular-nums">{r.kind === 'paid' ? `${gel(r.planPrice, r.currency)} ${per(r.period)}` : 'უფასო'}</span>
+                  <span className="block font-medium tabular-nums">{r.kind === 'paid' ? `${gel(r.planPrice, r.currency)} ${per(r.period)}` : r.kind === 'euroins' && r.group !== 'ended' ? `${INSURANCE_MONTHLY} ₾ თვეში` : 'უფასო'}</span>
                   <span className="block truncate text-sm text-gray-500">{r.planName}{r.totalPaid ? `, ${gel(r.totalPaid, r.currency)}` : ''}</span>
                   <span className="block text-xs tabular-nums text-gray-400">{formatDate(r.createdAt || r.startDate)}</span>
                 </span>
@@ -275,7 +281,7 @@ function Details({ row, onClose, onDeleted }: { row: Row; onClose: () => void; o
   };
 
   const facts: [string, React.ReactNode][] = [
-    ['პაკეტი', row.kind === 'paid' ? `${row.planName}, ${gel(row.planPrice, row.currency)} ${per(row.period)}` : `${row.planName}, უფასო`],
+    ['პაკეტი', row.kind === 'paid' ? `${row.planName}, ${gel(row.planPrice, row.currency)} ${per(row.period)}` : `${row.planName}, მომხმარებლისთვის უფასო`],
     ['მდგომარეობა', whatNext(row)],
     ['დაიწყო', formatDate(row.startDate || row.createdAt)],
     ['გადაიხადა', `${gel(row.totalPaid, row.currency)}, ${row.billingCycles || 0}-ჯერ`],
