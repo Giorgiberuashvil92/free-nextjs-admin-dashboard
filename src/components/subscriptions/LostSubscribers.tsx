@@ -12,7 +12,7 @@ type Lost = {
   name: string;
   phone: string;
   leftAt: string;
-  /** False when the record was deleted, so the date is the last charge attempt. */
+  /** False when the record was deleted, so the day it was cancelled is unknown. */
   exactDate: boolean;
   reason: LostReason;
   bankReason?: string;
@@ -63,7 +63,7 @@ export default function LostSubscribers() {
   return (
     <section className={`${panel} p-5`} aria-label="წასული გამომწერები">
       <h2 className="font-medium text-gray-800 dark:text-white/90">წასული გამომწერები</h2>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">ვინც იხდიდა და ფასიანი გამოწერა აღარ აქვს. დააჭირე თვეს, რომ სია ნახო.</p>
+      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">ვინც იხდიდა და ფასიანი გამოწერა აღარ აქვს. ვისაც თანხა ვერ ჩამოეჭრა, იმ თვეშია, როცა პირველად ვერ ჩამოეჭრა. დააჭირე თვეს, რომ სია ნახო.</p>
       <Table head={['თვე', 'წავიდა', ...REASONS.map((r) => r.label), 'თვეში დაკლებული']}>
         {lastMonths().map((m) => {
           const list = inMonth(m);
@@ -88,7 +88,7 @@ function LostDrawer({ title, list, onClose }: { title: string; list: Lost[]; onC
   return (
     <Drawer title={`${title}: წავიდა ${list.length}`} onClose={onClose}>
       <div className="space-y-5 text-sm">
-        <p className="text-gray-500 dark:text-gray-400">სულ გადახდილი ჰქონდათ {gel(sum(list, 'totalPaid'))}. ძველი წაშლილი ჩანაწერის ზუსტი თარიღი არ ვიცით, ამიტომ ბოლო ჩამოჭრის დღე წერია.</p>
+        <p className="text-gray-500 dark:text-gray-400">სულ გადახდილი ჰქონდათ {gel(sum(list, 'totalPaid'))}. 9 დეკემბრამდე წაშლილებზე არ ვიცით, ვინ და როდის წაშალა, ამიტომ ბოლო გადახდის დღე წერია.</p>
         {REASONS.map(({ key, label }) => {
           const group = list.filter((r) => r.reason === key);
           if (!group.length) return null;
@@ -101,7 +101,7 @@ function LostDrawer({ title, list, onClose }: { title: string; list: Lost[]; onC
                     <div className="min-w-0">
                       <Link href={`/users?q=${encodeURIComponent(r.userId)}`} className="font-medium hover:underline">{r.name || r.phone || r.userId}</Link>
                       <p className="text-gray-500">
-                        {r.exactDate ? 'გაუქმდა' : 'ბოლო ჩამოჭრა'} {formatDate(r.leftAt)}
+                        {r.reason === 'failed' ? 'პირველად ვერ ჩამოეჭრა' : r.exactDate ? 'გაუქმდა' : 'ბოლო გადახდა'} {formatDate(r.leftAt)}
                         {r.bankReason && `, ${RISK_REASONS.find((x) => x.key === reasonOf(r.bankReason))!.label}`}
                       </p>
                       {r.hasFree && <p className="text-gray-500">Premium ახლა უფასოდ აქვს</p>}
