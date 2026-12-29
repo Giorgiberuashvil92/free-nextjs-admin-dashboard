@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { API_BASE } from '@/lib/api';
-import { Alert, Button, formatDate, input, panel } from '@/components/panel/ui';
+import { Alert, Badge, Button, formatDate, input, panel } from '@/components/panel/ui';
 
 export interface FinePushRow {
   userId: string;
@@ -40,18 +40,44 @@ function fill(template: string, row: FinePushRow): string {
     .replaceAll('{date}', row.checkedAt ? formatDate(row.checkedAt) : 'ბოლო შემოწმებ');
 }
 
-export default function FinesPush({ kind, rows }: { kind: 'patrol' | 'municipal'; rows: FinePushRow[] }) {
+type Group = 'all' | 'premium' | 'free';
+
+export default function FinesPush({
+  kind,
+  rows,
+  premiumUserIds,
+}: {
+  kind: 'patrol' | 'municipal';
+  rows: FinePushRow[];
+  /** null: Premium სტატუსი უცნობია */
+  premiumUserIds: Set<string> | null;
+}) {
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [body, setBody] = useState(DEFAULT_BODY);
-  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [group, setGroup] = useState<Group>('all');
+  /** ხელით შეცვლილი მონიშვნები არჩეული ჯგუფის ზემოდან */
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const users = groupByUser(rows);
-  const selected = users.filter((u) => !excluded.has(u.userId));
+  const inGroup = (userId: string, g: Group) =>
+    g === 'all' || (premiumUserIds !== null && premiumUserIds.has(userId) === (g === 'premium'));
+  const isSelected = (userId: string) => inGroup(userId, group) !== toggled.has(userId);
+  const selected = users.filter((u) => isSelected(u.userId));
+  const groups: { key: Group; label: string }[] = [
+    { key: 'all', label: 'ყველა ჯარიმიანი' },
+    { key: 'premium', label: 'პრემიუმიანი ჯარიმიანები' },
+    { key: 'free', label: 'არაპრემიუმიანი ჯარიმიანები' },
+  ];
+
+  const selectGroup = (g: Group) => {
+    setGroup(g);
+    setToggled(new Set());
+  };
 
   const toggle = (userId: string) =>
-    setExcluded((prev) => {
+    setToggled((prev) => {
       const next = new Set(prev);
       if (!next.delete(userId)) next.add(userId);
       return next;
@@ -95,11 +121,28 @@ export default function FinesPush({ kind, rows }: { kind: 'patrol' | 'municipal'
           <div>{fill(body, selected[0])}</div>
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-gray-500">მონიშვნა:</span>
+        {groups.map((g) => (
+          <Button
+            key={g.key}
+            small
+            variant={group === g.key ? 'primary' : 'secondary'}
+            aria-pressed={group === g.key}
+            disabled={g.key !== 'all' && !premiumUserIds}
+            onClick={() => selectGroup(g.key)}
+          >
+            {g.label}
+            {(g.key === 'all' || premiumUserIds) && ` (${users.filter((u) => inGroup(u.userId, g.key)).length})`}
+          </Button>
+        ))}
+      </div>
       <div className="max-h-56 space-y-1 overflow-auto">
         {users.map((u) => (
           <label key={u.userId} className="flex cursor-pointer items-center gap-2">
-            <input type="checkbox" checked={!excluded.has(u.userId)} onChange={() => toggle(u.userId)} />
+            <input type="checkbox" checked={isSelected(u.userId)} onChange={() => toggle(u.userId)} />
             {u.name || u.userId}: {u.count} ჯარიმა{u.checkedAt ? `, ${formatDate(u.checkedAt)}` : ''}
+            {premiumUserIds?.has(u.userId) && <Badge tone="green">Premium</Badge>}
           </label>
         ))}
         {!users.length && <div className="text-gray-500">ჯარიმიანი მომხმარებელი სიაში არ არის</div>}

@@ -459,6 +459,7 @@ function PatrolFines() {
 
       <FinesPush
         kind="patrol"
+        premiumUserIds={loadedPremiumIds}
         rows={filteredVehicles.map((v) => ({ userId: v.userId, name: v.owner?.firstName, count: v.fines?.count ?? 0, checkedAt: v.fines?.checkedAt }))}
       />
 
@@ -574,6 +575,7 @@ function MunicipalFines() {
       </div>
       <FinesPush
         kind="municipal"
+        premiumUserIds={premiumUserIds}
         rows={sorted.map((v) => ({ userId: v.userId, name: v.owner?.firstName, count: v.fines?.count ?? 0, checkedAt: v.lastCheckedAt }))}
       />
     </div>
