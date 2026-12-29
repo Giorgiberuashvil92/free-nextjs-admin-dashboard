@@ -11,6 +11,8 @@ import {
 } from '@/components/subscriptions/data';
 import Forecast from '@/components/subscriptions/Forecast';
 import { INSURANCE_MONTHLY } from '@/components/subscriptions/forecast';
+import RiskDrawer from '@/components/subscriptions/RiskDrawer';
+import { findRisks, loadChargeHistory, type ChargeHistory } from '@/components/subscriptions/risk';
 import { NO_FILTERS, applyFilters, duplicateUsers, tariffOf, type Filters } from '@/components/subscriptions/filters';
 
 const MONTHS = ['იანვარს', 'თებერვალს', 'მარტს', 'აპრილს', 'მაისს', 'ივნისს', 'ივლისს', 'აგვისტოს', 'სექტემბერს', 'ოქტომბერს', 'ნოემბერს', 'დეკემბერს'];
@@ -65,6 +67,9 @@ export default function SubscriptionsPage() {
   const [warning, setWarning] = useState('');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [history, setHistory] = useState<ChargeHistory[]>();
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const [showRisks, setShowRisks] = useState(false);
   const [openId, setOpenId] = useState('');
   const [tab, setTab] = useState<Tab>('all');
   const [charging, setCharging] = useState(false);
@@ -74,6 +79,8 @@ export default function SubscriptionsPage() {
     setLoading(true);
     setError('');
     setWarning('');
+    setHistoryFailed(false);
+    loadChargeHistory().then(setHistory, () => setHistoryFailed(true));
     try {
       const { subs, payments, paymentsFailed } = await loadSubscriptions();
       setRows(buildRows(subs, payments));
@@ -128,7 +135,11 @@ export default function SubscriptionsPage() {
   const failing = rows.filter((r) => r.group === 'problem');
   const soon = paying.filter((r) => r.nextBillingDate && daysUntil(r.nextBillingDate) >= 0 && daysUntil(r.nextBillingDate) <= 7);
   const insurance = count('euroins') * INSURANCE_MONTHLY;
-  const cards = paying.reduce((s, r) => s + monthly(r), 0);
+  const risks = findRisks(rows, history);
+  const riskyIds = new Set(risks.map((r) => r.row._id));
+  const reliable = paying.filter((r) => !riskyIds.has(r._id));
+  const riskAmount = risks.reduce((s, r) => s + monthly(r.row), 0);
+  const cards = reliable.reduce((s, r) => s + monthly(r), 0);
   const price = (list: Row[]) => list.reduce((s, r) => s + (Number(r.planPrice) || 0), 0);
   const fresh = (days: number) => rows.filter((r) => daysUntil(r.createdAt) > -days).length;
   const users = new Set(active.map((r) => r.userId)).size;
@@ -143,6 +154,7 @@ export default function SubscriptionsPage() {
 
       {error && <Alert>{error}</Alert>}
       {warning && <Alert>{warning}</Alert>}
+      {historyFailed && <Alert>ჩამოჭრების ისტორია ვერ ჩაიტვირთა, ამიტომ რისკში მხოლოდ ისინი არიან, ვისაც ახლა ვერ ეჭრება.</Alert>}
       {chargeResult && <Alert tone={chargeResult.ok ? 'green' : 'red'}>{chargeResult.text}</Alert>}
 
       <Stats
@@ -155,14 +167,14 @@ export default function SubscriptionsPage() {
           { label: 'ნაჩუქარი', value: count('gift'), note: 'ჩვენგან, აქტიური' },
           { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
           { label: 'ახალი 7 დღეში', value: fresh(7), note: `დღეს ${fresh(1)}` },
-          { label: 'თვიური შემოსავალი', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}` },
+          { label: 'თვიური შემოსავალი', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}. რისკიანი ${gel(riskAmount)} არ ითვლება` },
           { label: '7 დღეში ჩამოიჭრება', value: gel(price(soon)), note: `${soon.length} გადახდა` },
           { label: 'სულ შემოსული', value: gel(rows.reduce((s, r) => s + (r.totalPaid || 0), 0)), note: 'ყველა გამოწერიდან' },
-          { label: 'საშუალოდ ერთზე', value: gel(paying.length ? cards / paying.length : 0), note: 'ფასიანი, თვეში' },
+          { label: 'საშუალოდ ერთზე', value: gel(reliable.length ? cards / reliable.length : 0), note: 'თვეში, რისკიანების გარეშე' },
         ]}
       />
 
-      {rows.length > 0 && <Forecast rows={rows} />}
+      {rows.length > 0 && <Forecast rows={rows} risks={risks} onOpenRisks={() => setShowRisks(true)} />}
 
       <Tabs value={tab} onChange={setTab} items={tabs.map((t) => ({ key: t.key, label: `${t.label} ${count(t.key)}` }))} />
       <div className="flex flex-wrap items-center gap-2">
@@ -245,6 +257,7 @@ export default function SubscriptionsPage() {
         </ul>
       )}
 
+      {showRisks && <RiskDrawer risks={risks} people={people} onClose={() => setShowRisks(false)} onOpen={(id) => { setShowRisks(false); setOpenId(id); }} />}
       {open && <Details key={open._id} row={open} onClose={() => setOpenId('')} onDeleted={() => { setOpenId(''); load(); }} />}
     </div>
   );
