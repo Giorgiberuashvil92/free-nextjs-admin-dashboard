@@ -167,10 +167,10 @@ export default function SubscriptionsPage() {
           { label: 'ნაჩუქარი', value: count('gift'), note: 'ჩვენგან, აქტიური' },
           { label: 'გაუქმებული', value: rows.filter((r) => r.status === 'cancelled').length, note: `ვადაგასული ${rows.filter((r) => r.status === 'expired').length}` },
           { label: 'ახალი 7 დღეში', value: fresh(7), note: `დღეს ${fresh(1)}` },
-          { label: 'თვიური შემოსავალი', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}. რისკიანი ${gel(riskAmount)} არ ითვლება` },
+          { label: 'თვიური, რისკიანების გარეშე', value: gel(cards + insurance), note: `ბარათებიდან ${gel(cards)}, დაზღვევისგან ${gel(insurance)}` },
           { label: '7 დღეში ჩამოიჭრება', value: gel(price(soon)), note: `${soon.length} გადახდა` },
           { label: 'სულ შემოსული', value: gel(rows.reduce((s, r) => s + (r.totalPaid || 0), 0)), note: 'ყველა გამოწერიდან' },
-          { label: 'საშუალოდ ერთზე', value: gel(reliable.length ? cards / reliable.length : 0), note: 'თვეში, რისკიანების გარეშე' },
+          { label: 'თვიური, რისკიანებიანად', value: gel(cards + riskAmount + insurance), note: `მთლიანი თანხა, აქედან რისკიანი ${gel(riskAmount)}` },
         ]}
       />
 
