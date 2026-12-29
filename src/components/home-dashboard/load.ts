@@ -104,6 +104,8 @@ const contextOf = (context: string) => {
 
 export async function loadMoney(): Promise<Money> {
   const rows = list(await apiGetJson<Any>(`/api/payments?limit=${PAYMENT_LIMIT}`));
+  // Older payments were saved twice, by the bank callback and by the app, so one order counts once.
+  const counted = new Set<string>();
   const byDay = new Map<string, number>();
   const bySource = new Map<string, { value: number; color: Color }>();
   const monthStart = dayKey(Date.now() - 29 * 86_400_000);
@@ -112,6 +114,10 @@ export async function loadMoney(): Promise<Money> {
     if (p.currency && p.currency !== 'GEL') continue;
     const time = new Date(p.paymentDate || p.createdAt).getTime();
     if (Number.isNaN(time)) continue;
+    if (p.orderId) {
+      if (counted.has(p.orderId)) continue;
+      counted.add(p.orderId);
+    }
     const day = dayKey(time);
     const amount = Number(p.amount) || 0;
     byDay.set(day, (byDay.get(day) || 0) + amount);
