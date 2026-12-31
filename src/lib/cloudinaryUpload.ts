@@ -1,4 +1,5 @@
-function resolveUploadBackendUrl(): string {
+/** ფოტო პირდაპირ ბექენდზე მიდის: Vercel-ის პროქსი 4.5 MB-ზე დიდს არ ატარებს. */
+export function resolveUploadBackendUrl(): string {
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     if (

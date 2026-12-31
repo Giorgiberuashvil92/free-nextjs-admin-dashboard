@@ -1,20 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiGet } from '@/lib/api';
+import { API_BASE, apiGet } from '@/lib/api';
 import FinesPush from '@/components/fines/FinesPush';
 import { Alert, Badge, Button, formatDate, input, PageHeader, panel, Stats, Table, Tabs } from '@/components/panel/ui';
-
-const BACKEND_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  'https://marte-backend-production-90ea2225.up.railway.app';
-
-function getClientApiBase(): string {
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return '/api/proxy';
-  }
-  return BACKEND_URL;
-}
 
 export default function FinesPage() {
   const [kind, setKind] = useState<'patrol' | 'municipal'>('patrol');
@@ -127,7 +116,7 @@ function isPremiumSubscription(sub: SubscriptionRow): boolean {
 /** null: გამოწერები ვერ ჩაიტვირთა, ანუ Premium სტატუსი უცნობია */
 async function fetchPremiumUserIds(): Promise<Set<string> | null> {
   try {
-    const res = await fetch(`${getClientApiBase()}/subscriptions?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/subscriptions?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     const subs: SubscriptionRow[] = Array.isArray(raw) ? raw : raw?.data || [];
@@ -220,7 +209,7 @@ function PatrolFines() {
     path: '/subscriptions/grant-premium' | '/subscriptions/revoke-premium',
     body: { phone?: string; userId: string; period?: 'monthly' | 'yearly' | 'lifetime' },
   ) => {
-    const base = getClientApiBase();
+    const base = API_BASE;
     const response = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -323,7 +312,7 @@ function PatrolFines() {
     setDeletingSaId(id);
     setActionMessage(null);
     try {
-      const base = getClientApiBase();
+      const base = API_BASE;
       const response = await fetch(`${base}/fines/vehicles/sa/${id}`, {
         method: 'DELETE',
       });

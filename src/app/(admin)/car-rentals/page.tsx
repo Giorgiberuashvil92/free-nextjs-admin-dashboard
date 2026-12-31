@@ -25,10 +25,7 @@ type CarRental = {
   views?: number;
 };
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://marte-backend-production-90ea2225.up.railway.app";
-const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost' 
-  ? '/api/proxy' 
-  : BACKEND_URL;
+const API_BASE = '/api/proxy';
 
 export default function CarRentalsPage() {
   const [items, setItems] = useState<CarRental[]>([]);

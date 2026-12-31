@@ -75,12 +75,13 @@ async function handleRequest(
       return NextResponse.json({ error: 'ავტორიზაცია საჭიროა.' }, { status: 401 });
     }
 
-    const path = params.path.join('/');
     const url = new URL(request.url);
+    // კოდირებული სეგმენტი (მაგ. %2F) უცვლელად გადადის
+    const path = url.pathname.replace(/^\/api\/proxy\//, '');
     const searchParams = url.searchParams.toString();
     
     // Get primary backend URL
-    let backendUrl = `${getBackendUrl(request)}/${path}${searchParams ? `?${searchParams}` : ''}`;
+    const backendUrl = `${getBackendUrl(request)}/${path}${searchParams ? `?${searchParams}` : ''}`;
     const primaryBackend = getBackendUrl(request);
     const localhostBackend = process.env.LOCAL_BACKEND_URL || 'http://localhost:3000';
 
@@ -91,11 +92,8 @@ async function handleRequest(
 
     const headers: HeadersInit = {};
 
-    // Forward any custom headers if needed
-    const authHeader = request.headers.get('authorization');
-    if (authHeader) {
-      headers['authorization'] = authHeader;
-    }
+    // ბექენდი ადმინის მისამართებს მხოლოდ პანელის ტოკენით პასუხობს
+    headers['authorization'] = `Bearer ${panelToken}`;
 
     // Keep original multipart Content-Type (incl. boundary). JSON only for non-files.
     if (isMultipart) {
@@ -126,56 +124,27 @@ async function handleRequest(
       }
     }
 
-    // Try primary backend first
     let response = await fetch(backendUrl, options);
-    let data = await response.text();
-    
-    console.log(`[PROXY] Primary response status: ${response.status}, NODE_ENV: ${process.env.NODE_ENV}, primaryBackend: ${primaryBackend}`);
-    
+
     // If 404 in development and primary is production, try localhost
-    if (response.status === 404 && 
-        process.env.NODE_ENV === 'development' && 
-        primaryBackend.includes('railway.app') &&
-        !primaryBackend.includes('localhost')) {
-      console.log(`[PROXY] 404 from production, trying localhost: ${localhostBackend}`);
+    if (response.status === 404 &&
+        process.env.NODE_ENV === 'development' &&
+        primaryBackend.includes('railway.app')) {
       const localhostUrl = `${localhostBackend}/${path}${searchParams ? `?${searchParams}` : ''}`;
-      console.log(`[PROXY] Localhost URL: ${localhostUrl}`);
       try {
         const localhostResponse = await fetch(localhostUrl, options);
-        const localhostData = await localhostResponse.text();
-        console.log(`[PROXY] Localhost response status: ${localhostResponse.status}`);
-        
-        if (localhostResponse.ok || localhostResponse.status !== 404) {
-          console.log(`[PROXY] Using localhost response`);
-          response = localhostResponse;
-          data = localhostData;
-          backendUrl = localhostUrl;
-        } else {
-          console.log(`[PROXY] Localhost also returned ${localhostResponse.status}, keeping original response`);
-        }
+        if (localhostResponse.status !== 404) response = localhostResponse;
       } catch (localhostError) {
         console.log(`[PROXY] Localhost request failed:`, localhostError);
-        // Fall back to original response
       }
-    } else {
-      console.log(`[PROXY] Not trying localhost: status=${response.status}, NODE_ENV=${process.env.NODE_ENV}, isRailway=${primaryBackend.includes('railway.app')}`);
-    }
-    
-    console.log(`[PROXY] Final response status: ${response.status} from ${backendUrl}`);
-    
-    let jsonData;
-    try {
-      jsonData = JSON.parse(data);
-    } catch {
-      jsonData = data;
     }
 
-    return NextResponse.json(jsonData, {
+    // პასუხი ნაკადად გადის: ბუფერში ჩატვირთულს Vercel 4.5 MB-ზე ჭრის
+    return new NextResponse(response.body, {
       status: response.status,
       headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Content-Type': response.headers.get('content-type') || 'application/json',
+        'Cache-Control': 'no-store',
       },
     });
   } catch (error) {
@@ -186,15 +155,3 @@ async function handleRequest(
     );
   }
 }
-
-export async function OPTIONS() {
-  return new NextResponse(null, {
-    status: 200,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    },
-  });
-}
-
