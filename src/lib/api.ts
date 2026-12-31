@@ -1,17 +1,10 @@
 const BACKEND_URL = "https://marte-backend-production-90ea2225.up.railway.app";
 
-function shouldUseAdminProxy(): boolean {
-  if (typeof window === 'undefined') return false;
-  const h = window.location.hostname;
-  return (
-    h === 'localhost' ||
-    h === '127.0.0.1' ||
-    h === '[::1]' ||
-    h === '::1'
-  );
-}
-
-const API_BASE = shouldUseAdminProxy() ? '/api/proxy' : BACKEND_URL;
+/**
+ * ბრაუზერი ბექენდს მხოლოდ /api/proxy-ით უკავშირდება: პროქსი ადმინის სესიის ტოკენს
+ * ამატებს, რომელსაც ბექენდი ადმინის მისამართებზე ითხოვს. სერვერზე ფარდობითი URL არ მუშაობს.
+ */
+const API_BASE = typeof window === 'undefined' ? BACKEND_URL : '/api/proxy';
 
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {

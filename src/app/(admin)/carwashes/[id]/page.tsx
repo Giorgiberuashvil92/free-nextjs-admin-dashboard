@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiGet, apiPatch, API_BASE } from "@/lib/api";
+import { resolveUploadBackendUrl } from "@/lib/cloudinaryUpload";
 
 type Service = { id: string; name: string; price: number; duration: number; description?: string };
 type WorkingDay = { day: string; startTime: string; endTime: string; isWorking: boolean };
@@ -26,7 +27,6 @@ type CarwashDetail = {
   timeSlotsConfig?: TimeSlotsConfig;
 };
 
-const R2_UPLOAD_URL = `${API_BASE}/uploads/images`;
 
 export default function CarwashDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -212,7 +212,7 @@ export default function CarwashDetailPage() {
                   const fd = new FormData();
                   fd.append('file', file);
                   fd.append('folder', 'carappx/carwashes');
-                  const r = await fetch(R2_UPLOAD_URL, { method:'POST', body: fd });
+                  const r = await fetch(`${resolveUploadBackendUrl()}/uploads/images`, { method:'POST', body: fd });
                   const j = await r.json();
                   const url = j?.data?.url || j?.url || j?.secure_url;
                   if (url) uploaded.push(url as string);
